@@ -63,9 +63,9 @@ h1 { font-family: var(--f-display); font-size: 19px; font-weight: 600; margin: 0
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .seg button:disabled { opacity: 0.4; cursor: default; background: transparent; color: var(--muted); font-weight: 400; }
 .seg.small button { min-height: 30px; padding: 0 9px; font-size: 12px; }
-#region { display: grid; grid-template-columns: repeat(4, 1fr); }
-#region button:nth-child(5) { border-left: 0; }
-#region button:nth-child(n+5) { border-top: 1px solid var(--line2); }
+#region { display: grid; grid-template-columns: repeat(3, 1fr); }
+#region button:nth-child(3n+1) { border-left: 0; }
+#region button:nth-child(n+4) { border-top: 1px solid var(--line2); }
 #region button { padding: 0 4px; }
 .orient { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .orient svg { flex: none; }
@@ -217,6 +217,7 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <label class="check" for="layer-pelvis"><input type="checkbox" id="layer-pelvis"> Pelvis (hip bones, sacroiliac joints, symphysis)</label>
           <label class="check" for="layer-hyoid"><input type="checkbox" id="layer-hyoid"> Hyoid</label>
           <label class="check" for="layer-arms"><input type="checkbox" id="layer-arms"> Arms and hands</label>
+          <label class="check" for="layer-legs"><input type="checkbox" id="layer-legs"> Legs and feet</label>
           <label class="check" for="labels"><input type="checkbox" id="labels"> Anatomical labels</label>
           <label class="check" for="guides"><input type="checkbox" id="guides"> Centre guides</label>
           <div class="sub">Diagnostic colouring</div>
@@ -268,6 +269,8 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <dl class="kv" id="pelvis-info"></dl>
           <div class="sub">Arms (left / right)</div>
           <dl class="kv" id="arm-info"></dl>
+          <div class="sub">Legs (left / right)</div>
+          <dl class="kv" id="leg-info"></dl>
           <details class="inner adv"><summary>Segment angles</summary><div><div id="seg-table"></div></div></details>
           <div class="sub">How movement works</div>
           <ul class="notes">
@@ -283,7 +286,10 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
             <li>Raising the arm turns the shoulder blade up (scapulohumeral rhythm, ≈ 1 : 2.4): the collarbone moves back and turns on its long axis while the shoulder blade glides on the ribs. It reaches ≈ 22–24° instead of 45–50° in vivo, so the glenohumeral joint takes the rest and raising the arm sideways stops at 110°.</li>
             <li>Elbow, forearm, wrist and finger joints turn about the centres of their joint surfaces; the radius turns about the radial head – ulnar head axis. The wrist moves as one unit about the head of the capitate.</li>
             <li>Fingers and thumb follow three hand shapes (resting, open, closed) with every joint inside its referenced range; the ring and little metacarpals cup the palm in a fist.</li>
-            <li>Attachment frames wait at both acetabula (femurs) and the atlas (skull); a grip frame on each hand is ready for bars and dumbbells.</li>
+            <li>Legs hang from the pelvis: the femoral head turns in the acetabulum. Leg controls are changes from relaxed standing and keep the thigh's direction in space when the pelvis tilts; hip flexion, abduction and rotation share one envelope.</li>
+            <li>The knee is a hinge about the condylar axis; the patella glides on the trochlea at a fixed patellar-tendon length. The ankle turns about its oblique axis through the malleoli, the foot tilts about the oblique subtalar axis, and the toes follow resting, up and curled shapes; the midfoot is rigid.</li>
+            <li>With the hip straight, turning the thigh out stops at ≈ 12° (the femoral neck meets the pelvis below the socket) and the leg crosses the other one only from ≈ 45° of hip flexion; bending the hip frees both.</li>
+            <li>The feet stand on the floor only at rest: squats and lunges with planted feet need floor contact, a later stage. Attachment frames wait at the atlas (skull); grip frames on the hands and sole frames on the feet are ready for equipment and the floor.</li>
           </ul>
           <div class="sub">Model</div>
           <dl class="kv" id="model-info"></dl>
@@ -315,6 +321,9 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
 </script>
 <script id="arm-src">
 /*ARM*/
+</script>
+<script id="leg-src">
+/*LEG*/
 </script>
 <script id="thorax-rig-src">
 /*THORAXRIG*/

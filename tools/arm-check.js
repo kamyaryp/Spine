@@ -111,7 +111,8 @@ const EXTREME = [
 // range ends move the left arm only, so the two hands never meet in front of the body
 const poses = [{ id: "rest", pose: TR.ZERO() }, ...DEM.map((d) => ({ id: d.id, pose: d.pose })), ...EXTREME.map(([id, o]) => ({ id, pose: armPose(o, false) }))];
 const arm2arm = [], trunk = [];
-const TRUNK = sk.els.map((e, k) => k).filter((k) => sk.els[k].kind !== "arm");
+// trunk, pelvis and the other arm (arm–leg contacts are checked by tools/leg-check.js)
+const TRUNK = sk.els.map((e, k) => k).filter((k) => sk.els[k].kind !== "arm" && sk.els[k].kind !== "leg");
 for (const P of poses) {
   const m = TR.posedModel(rig, comps, P.pose), bx = {}; const B = (k) => (bx[k] = bx[k] || wbox(m, k, 1));
   let worst = 1e9, at = "";

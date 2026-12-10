@@ -84,4 +84,18 @@ out.arm = {
   elements: sk.arm.els.map((e) => ({ id: e.id, name: e.name, region: e.region, side: e.side, segment: segOf(Ar.BONE[e.bone]), restOrigin: r1v(e.o), restRotation: e.R.map((row) => row.map(r3)) })),
   demos: TR.demoPoses().filter((d) => d.pose.arm && !Ar.armZero(d.pose.arm.L)),
 };
+// legs and feet: rigid chains hanging from the hip bones (left built in its construction frame; right = mirror)
+const Lg = require("../src/leg-core.js");
+out.leg = {
+  about: "Lower limbs: femur, patella, tibia, fibula, 7 tarsals, 5 metatarsals, 14 phalanges and 2 hallux sesamoids per side. Element frame = world-aligned at rest, origin = the joint centre the bone turns about; the right side mirrors the left (x → −x).",
+  hierarchy: { femur: "child of the hip bone at the acetabular centre; orientation kept in space when the pelvis moves (relative to standing), the head stays centred in the socket",
+    tibia: "knee flexion about the fixed condylar axis (fibula rigid with the tibia)", patella: "on the trochlear spool at the angle that keeps the patellar tendon length",
+    talus: "ankle plantarflexion about the oblique talocrural axis", foot: "calcaneus, navicular, cuboid, cuneiforms and metatarsals as one rigid segment: subtalar inversion about the oblique subtalar axis through the talar head",
+    toes: "MTP flexion / extension, PIP, DIP and hallux IP; hallux sesamoids at half the MTP angle" },
+  controls: { perSide: Object.keys(Lg.ZERO_LEG()), limitsDeg: Lg.limits(), restDeg: Lg.REST, toeShapes: Lg.lim, clearanceCaps: { er: Lg.LEG.erCap, add: Lg.LEG.addCap },
+    note: "controls are changes from relaxed standing; toes run −1 (up) … 1 (curled); hip flexion, abduction and rotation share one envelope, ankle and subtalar another" },
+  rom: Lg.ROM, construction: { key: Object.fromEntries(Object.entries(Lg.KEY).map(([k, v]) => [k, Array.isArray(v) ? v.map(r3) : v])), leg: Lg.LEG },
+  elements: sk.leg.els.map((e) => ({ id: e.id, name: e.name, region: e.region, side: e.side, segment: e.seg, restOrigin: r1v(e.o), restRotation: e.R.map((row) => row.map(r3)) })),
+  demos: TR.demoPoses().filter((d) => d.pose.leg && !TR.legsZero(d.pose)),
+};
 const f = process.argv[2] || "spine-rig.json"; fs.writeFileSync(f, JSON.stringify(out, null, 1)); console.log("wrote", f, elements.length, "spine elements,", segments.length, "segments,", out.thorax.elements.length, "thorax elements");

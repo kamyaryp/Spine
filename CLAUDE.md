@@ -41,7 +41,8 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
   - Pelvis stage (`src/pelvis-core.js`): both hip bones, sacroiliac joints, pubic symphysis, hyoid.
   - In `src/thorax-rig.js`: pelvis root and pelvic-joint rig, pelvic tilt demos, attachment frames for future femurs (`HIP_L` / `HIP_R`) and skull (`HEAD`).
   - Upper limbs (`src/arm-core.js`, 32 bones per side), the arm and hand rig and demos in `src/thorax-rig.js`, Arms / Hands controls in the lab, grip frames `HAND_L` / `HAND_R`, and the full-figure frame.
-- **Not started:** skull and face, lower limbs, body surface, clothing.
+  - Lower limbs (`src/leg-core.js`, 32 bones per side: femur, patella, tibia, fibula, the 26 foot bones (7 tarsals, 5 metatarsals, 14 phalanges) and 2 hallux sesamoids), the leg and foot rig and demos in `src/thorax-rig.js`, Legs / Feet controls in the lab, sole frames `FOOT_L` / `FOOT_R`. Legs hang from the pelvis; feet are on the floor only at rest (floor contact is a later stage).
+- **Not started:** skull and face, floor contact, body surface, clothing.
 
 ### Open review points
 
@@ -54,6 +55,11 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 - Abduction is capped at 110° (`ARM.abductionCap`): beyond it the greater tubercle meets the acromion. External-rotation coupling was tested and did not help.
 - Root cause, unresolved: placing the scapula at the standing-CT rest angles (IR ≈ 29°, Yoshida 2022) on the approved clavicle puts its medial border 35–46 mm off the ribs. Clavicle retraction alone can't fix it (tested 0–35°). Needs 3D landmark reference data before changing the clavicle, scapula or rib cage.
 - Wrist is one joint about the capitate head; thumb CMC is a ball joint; fingertip height with the hand open is 39.7 % of stature (reference 37.7 %).
+- Hip external rotation is capped at ≈ 12° with the hip straight (`LEG.erCap`): the femoral neck meets the approved pelvis at the inferoposterior acetabular margin (bone ≈ 50° from the acetabular axis, where the notch is open in vivo). Flexion or abduction frees it.
+- Hip adduction of the straight leg is capped at 5° (`LEG.addCap`, the other leg); it crosses in front from ≈ 45° of flexion.
+- Arms follow the chest (approved), so a trunk side bend or twist swings the hanging arm into the thigh. Decided: in the demos Side bend left / right that arm moves out 20° and in Twist left / right 10° (`ARM_OUT` in `demoPoses`, `src/thorax-rig.js`); the spinal poses are unchanged. Leg to the side moves the left arm out 15°.
+- Knee is a fixed hinge (no screw-home or roll-back); patella turns ≈ 1 : 1 with the knee (in vivo ≈ 0.7); ankle and subtalar axes are fixed; the midfoot is rigid. Hip height is the approved 52 % of stature; the knee axis is at 27.9 %.
+- Element count is 236 of the renderer's 255; the skull will need care (or wider buffers).
 
 ## Commands
 
@@ -64,10 +70,11 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 | `node tools/shoulder-check.js` | scapulae and shoulder girdle (12 checks) |
 | `node tools/pelvis-check.js` | hip bones, SI joints, symphysis, hyoid, pelvic rig (30 checks) |
 | `node tools/arm-check.js` | arms and hands: proportions, joint spaces, intersections, limits, rhythm, reset (17 checks, ≈ 1–2 min) |
+| `node tools/leg-check.js` | legs and feet: proportions, floor contact, joint spaces, intersections (limb, pelvis, other leg, arms), limits and caps, reset (20 checks, ≈ 30 s) |
 | `node tools/validate.js out` | spine validation (34 checks); report goes to `out/validation.md` |
 | `node tools/rig-report.js out/rig --report` | spinal limits, demonstrations, neutral restoration |
 
-All six checks must pass. Note: `validate.js` without a directory argument writes `validation.md` into the repo root; always pass `out`.
+All seven checks must pass. Note: `validate.js` without a directory argument writes `validation.md` into the repo root; always pass `out`.
 
 ## Code map
 
@@ -80,7 +87,8 @@ All six checks must pass. Note: `validate.js` without a directory argument write
 | `src/shoulder-core.js` | scapulae |
 | `src/pelvis-core.js` | hip bones, SI joints, pubic symphysis, hyoid |
 | `src/arm-core.js` | humerus, radius, ulna, carpals, metacarpals, phalanges, sesamoids; arm and hand kinematics |
-| `src/thorax-rig.js` | full skeleton rig: rib cage, shoulder girdle, pelvis root and joints, arms, attachment frames, demos |
+| `src/leg-core.js` | femur, patella, tibia, fibula, tarsals, metatarsals, toe phalanges, hallux sesamoids; leg and foot kinematics, clearance caps |
+| `src/thorax-rig.js` | full skeleton rig: rib cage, shoulder girdle, pelvis root and joints, arms, legs, attachment frames, demos |
 | `src/spine-render.js` | ray caster and pixel-art pass |
 | `src/measure.js` | landmark measurements |
 | `app/shell.html`, `app/app.js` | the lab page and interface |

@@ -19,6 +19,7 @@ const SR = NODE ? require("./spine-rig.js") : root.SpineRig;
 const Sh = NODE ? require("./shoulder-core.js") : root.ShoulderCore;
 const Pv = NODE ? require("./pelvis-core.js") : root.PelvisCore;
 const Ar = NODE ? require("./arm-core.js") : root.ArmCore;
+const Lg = NODE ? require("./leg-core.js") : root.LegCore;
 const ROM = NODE ? require("./spine-rom.js") : root.SpineROM;
 const DEG = Math.PI / 180;
 
@@ -76,8 +77,8 @@ function solveLin(A, b) {   // Gaussian elimination with partial pivoting
 
 // ---------- skeleton = spine + thorax ----------
 function buildSkeleton() {
-  const spine = C.build(), thorax = Th.build(spine), shoulder = Sh.build(spine, thorax), pelvis = Pv.build(spine), arm = Ar.build(spine, thorax, shoulder);
-  return { spine, thorax, shoulder, pelvis, arm, els: [...spine.els, ...thorax.els, ...shoulder.els, ...pelvis.els, ...arm.els], nSpine: spine.els.length };
+  const spine = C.build(), thorax = Th.build(spine), shoulder = Sh.build(spine, thorax), pelvis = Pv.build(spine), arm = Ar.build(spine, thorax, shoulder), leg = Lg.build(pelvis);
+  return { spine, thorax, shoulder, pelvis, arm, leg, els: [...spine.els, ...thorax.els, ...shoulder.els, ...pelvis.els, ...arm.els, ...leg.els], nSpine: spine.els.length };
 }
 function makeRig(sk) {
   const spineRig = SR.makeRig(sk.spine);
@@ -116,11 +117,14 @@ const ZERO_CLAV = () => ({ L: { elev: 0, prot: 0, up: 0 }, R: { elev: 0, prot: 0
 const clavZero = (p) => !p || !p.clavicle || ["L", "R"].every((s) => !p.clavicle[s] || Object.values(p.clavicle[s]).every((v) => !v));
 const ZERO_ARMS = () => ({ L: Ar.ZERO_ARM(), R: Ar.ZERO_ARM() });
 const armsZero = (p) => !p || !p.arm || ["L", "R"].every((s) => Ar.armZero(p.arm[s]));
-const isZero = (p) => SR.isZero(p) && clavZero(p) && armsZero(p);
+// pose.leg = { L: {...}, R: {...} }: leg controls (changes from relaxed standing, limits in Lg.limits)
+const ZERO_LEGS = () => ({ L: Lg.ZERO_LEG(), R: Lg.ZERO_LEG() });
+const legsZero = (p) => !p || !p.leg || ["L", "R"].every((s) => Lg.legZero(p.leg[s]));
+const isZero = (p) => SR.isZero(p) && clavZero(p) && armsZero(p) && legsZero(p);
 // pose.root = whole pelvis (tilt, obliquity, rotation about the hip axis: spine, sacrum and both hip bones together, applied
 // once at the root) + the small relative movements at the pelvic joints: nutation (sacrum against both hip bones) and
 // counter (antagonistic rotation of the hip bones against the sacrum, + = left hip bone posterior).
-const ZERO = () => { const z = { ...SR.ZERO(), clavicle: ZERO_CLAV(), arm: ZERO_ARMS() }; z.root = { ...z.root, nutation: 0, counter: 0 }; return z; };
+const ZERO = () => { const z = { ...SR.ZERO(), clavicle: ZERO_CLAV(), arm: ZERO_ARMS(), leg: ZERO_LEGS() }; z.root = { ...z.root, nutation: 0, counter: 0 }; return z; };
 const pelvisLimits = () => ({ tilt: ROM.SETTINGS.root.tilt, obliquity: ROM.SETTINGS.root.obliquity, rotation: ROM.SETTINGS.root.rotation, nutation: Pv.ROM.nutation, counter: Pv.ROM.counter });
 // halfway between two rigid transforms (joint cartilage that belongs to both bones)
 function halfway(A, B, p) {
@@ -136,8 +140,9 @@ function attachments(els) {
   const Rof = (e) => e.R || rx(e.psi || 0), W = (e, l) => mv(Rof(e), l).map((v, i) => v + e.o[i]);
   for (const s of ["L", "R"]) {
     const h = E[`HIP_${s}`], R = Rof(h), mirN = s === "L" ? Pv.ACET_N : [-Pv.ACET_N[0], Pv.ACET_N[1], Pv.ACET_N[2]];
-    out[`HIP_${s}`] = { parent: h.id, child: `FEMUR_${s} (not built)`, o: h.o.slice(), axis: mv(R, mirN), x: mv(R, [1, 0, 0]), y: mv(R, [0, 1, 0]), z: mv(R, [0, 0, 1]), radius: Pv.PELVIS.socketR };
+    out[`HIP_${s}`] = { parent: h.id, child: E[`FEMUR_${s}`] ? `FEMUR_${s}` : `FEMUR_${s} (not built)`, o: h.o.slice(), axis: mv(R, mirN), x: mv(R, [1, 0, 0]), y: mv(R, [0, 1, 0]), z: mv(R, [0, 0, 1]), radius: Pv.PELVIS.socketR };
     const sc = E[`SCAP_${s}`]; if (sc) { const Rs = Rof(sc); out[`SHOULDER_${s}`] = { parent: sc.id, child: E[`HUMERUS_${s}`] ? `HUMERUS_${s}` : `HUMERUS_${s} (not built)`, o: W(sc, sc.glenoid.c), axis: mv(Rs, sc.glenoid.n) }; }
+    if (E[`CALCANEUS_${s}`]) out[`FOOT_${s}`] = { ...Lg.soleFrame(els, s), child: "floor contact (later stage): sole point, sole normal and foot axis" };
     if (E[`MC3_${s}`]) out[`HAND_${s}`] = { ...Ar.gripFrame(els, s), child: "hand-held equipment (bar, dumbbell): grip centre and bar axis" };
   }
   const c1 = E.C1; if (c1) { const R = Rof(c1); out.HEAD = { parent: "C1", child: "SKULL (not built): occipital condyles on the atlas", o: W(c1, [0, c1.hc / 2, 0]), y: mv(R, [0, 1, 0]), z: mv(R, [0, 0, 1]) }; }
@@ -358,6 +363,8 @@ function posedModel(rig, restComps, pose) {
     girdle[side] = solveShoulder(rig, side, sol.sternum, sol.ribs, { ...(clav[side] || {}), arm: Ar.rhythm(armIn[side]) });
     armOut[side] = Ar.poseArm(rig.els, side, girdle[side].Ts, sol.sternum, arms[side]);
   }
+  const legs = pose.leg || ZERO_LEGS(), legOut = {};
+  for (const side of ["L", "R"]) legOut[side] = Lg.poseLeg(rig.els, side, hipT[side], legs[side]);
   for (let k = nS; k < rig.els.length; k++) {
     const el = rig.els[k];
     if (el.kind === "rib") { const T = sol.ribs[el.id]; els.push({ ...el, R: T.R, o: app(T, el.o), delta: T }); comps.push(restComps[k]); }
@@ -372,8 +379,8 @@ function posedModel(rig, restComps, pose) {
       const T = el.kind === "hip" ? hipT[el.side] : el.kind === "hyoid" ? delta[el.follows] || ID()
         : el.joint === "symphysis" ? halfway(hipT.L, hipT.R, el.o) : halfway(Ssac, hipT[el.side], el.o);
       els.push({ ...el, R: mm(T.R, el.R), o: app(T, el.o), delta: T }); comps.push(restComps[k]);
-    } else if (el.kind === "arm") {
-      const a = armOut[el.side].els[el.id], Rd = mm(a.R, tr(el.R));
+    } else if (el.kind === "arm" || el.kind === "leg") {
+      const a = (el.kind === "arm" ? armOut : legOut)[el.side].els[el.id], Rd = mm(a.R, tr(el.R));
       els.push({ ...el, R: a.R, o: a.o, delta: { R: Rd, t: sub(a.o, mv(Rd, el.o)) } }); comps.push(restComps[k]);
     } else if (el.kind === "cartilage") {
       const g = geo[el.id], pel = { ...el, o: g.nodes[0].p.slice(), geo: g, R: undefined, psi: 0, stretch: g.arc / el.restArc, chordRatio: g.chord / el.restLen };
@@ -382,7 +389,8 @@ function posedModel(rig, restComps, pose) {
   }
   const pelvis = { whole: { tilt: rp.tilt || 0, obliquity: rp.obliquity || 0, rotation: rp.rotation || 0 }, nutation: nut, counter: ctr };
   const arm = Object.fromEntries(["L", "R"].map((s) => [s, { input: armOut[s].input, q: armOut[s].q, ghAngle: armOut[s].ghAngle, elevation: armOut[s].elevation, GH: armOut[s].GH }]));
-  return { els, comps, solved: sp.solved, neutral: false, girdle, pelvis, arm, attach: attachments(els), thorax: { theta: sol.theta, residual: sol.residual, sternum: sol.sternum, clavicles: clavT,
+  const leg = Object.fromEntries(["L", "R"].map((s) => [s, { input: legOut[s].input, q: legOut[s].q, hip: legOut[s].hip, HJ: legOut[s].HJ, patella: legOut[s].patella }]));
+  return { els, comps, solved: sp.solved, neutral: false, girdle, pelvis, arm, leg, attach: attachments(els), thorax: { theta: sol.theta, residual: sol.residual, sternum: sol.sternum, clavicles: clavT,
     stretch: Object.fromEntries(rig.ccs.map((c) => [c.id, geo[c.id].arc / c.restArc])),
     chord: Object.fromEntries(rig.ccs.map((c) => [c.id, geo[c.id].chord / c.restLen])) } };
 }
@@ -413,12 +421,31 @@ function demoPoses() {
   ap("fist", "Fist", { curl: 1, thumb: 0.85 });
   ap("open-hand", "Open hand", { curl: -1, spread: 1, thumb: -1 });
   ap("grip", "Grip", { elbow: 90 - RS.elbow, rot: -RS.shoulder.ir, pron: 50, curl: 0.62, thumb: 0.55 });
-  D.forEach((d) => { d.pose.root = { nutation: 0, counter: 0, ...d.pose.root }; if (!d.pose.arm) d.pose.arm = ZERO_ARMS(); });
+  // legs: one side, or both where the movement is done with both legs (controls are changes from relaxed standing)
+  const GL = Lg.limits(), lp = (id, name, o, both) => { const p = ZERO(); p.leg = { L: { ...Lg.ZERO_LEG(), ...o }, R: both ? { ...Lg.ZERO_LEG(), ...o } : Lg.ZERO_LEG() }; D.push({ id, name, pose: p }); };
+  lp("knee-raise", "Knee raise (march)", { flex: 90, knee: 90 });
+  lp("leg-side", "Leg out to the side", { abd: 30 });
+  D[D.length - 1].pose.arm.L = { ...Ar.ZERO_ARM(), abd: 15 };   // the hanging hand moves out of the thigh's way
+  lp("leg-back", "Leg back", { flex: r1(GL.flex[0]), knee: 10 });
+  lp("hamstring-curl", "Knee bend (hamstring curl)", { knee: 95 });
+  // foot and toe movements on the left leg lifted forward (hip 40°, knee 70°): the feet are not planted yet (floor
+  // contact is a later stage), so a standing foot would point through the floor
+  const lift = { flex: 40, knee: 70 };
+  lp("point-foot", "Point the foot", { ...lift, ankle: r1(GL.ankle[1]), toes: 0.4 });
+  lp("flex-foot", "Flex the foot", { ...lift, ankle: r1(GL.ankle[0]), toes: -0.5 });
+  lp("foot-tilt", "Tilt the foot (sole in)", { ...lift, subtalar: r1(GL.subtalar[1]) });
+  lp("toes-up", "Toes up", { ...lift, toes: -1 });
+  lp("toes-curled", "Toes curled", { ...lift, toes: 1 });
+  D.forEach((d) => { d.pose.root = { nutation: 0, counter: 0, ...d.pose.root }; if (!d.pose.arm) d.pose.arm = ZERO_ARMS(); if (!d.pose.leg) d.pose.leg = ZERO_LEGS(); });
+  // the arms follow the chest, so a trunk side bend or twist swings the hanging arm on that side into the thigh:
+  // in these spinal demos that arm moves out (abduction 20° in the side bends, 10° in the twists; the least that keeps ≥ 1 mm of bone clearance)
+  const ARM_OUT = { "bend-left": ["L", 20], "bend-right": ["R", 20], "rotate-left": ["L", 10], "rotate-right": ["R", 10] };
+  D.forEach((d) => { const o = ARM_OUT[d.id]; if (o) d.pose.arm = { ...d.pose.arm, [o[0]]: { ...Ar.ZERO_ARM(), abd: o[1] } }; });
   return D;
 }
 // scale every angle of a pose (nested clavicle sides included)
 const scalePose = (p, f) => JSON.parse(JSON.stringify(p), (k, v) => (typeof v === "number" ? v * f : v));
-const API = { ZERO_ARMS, armsZero, armLimits: Ar.limits, demoPoses, scalePose, attachments, pelvisLimits, halfway, buildSkeleton, makeRig, posedModel, solveRibcage, solveShoulder, clavLimits, clavSolve, clavR, clavRaw, ZERO, ZERO_CLAV, isZero, clavZero, kabsch };
+const API = { ZERO_ARMS, armsZero, armLimits: Ar.limits, ZERO_LEGS, legsZero, legLimits: Lg.limits, demoPoses, scalePose, attachments, pelvisLimits, halfway, buildSkeleton, makeRig, posedModel, solveRibcage, solveShoulder, clavLimits, clavSolve, clavR, clavRaw, ZERO, ZERO_CLAV, isZero, clavZero, kabsch };
 if (NODE) module.exports = API;
 else root.ThoraxRig = API;
 })(typeof self !== "undefined" ? self : this);

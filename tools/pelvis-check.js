@@ -214,8 +214,8 @@ info.pelvicJoints = jrows;
 {
   const a = rig.attachRest, ok = ["HIP_L", "HIP_R", "SHOULDER_L", "SHOULDER_R", "HEAD"].every((k) => a[k] && a[k].o);
   const H = a.HIP_L, ax = H.axis;
-  check(ok && len(sub(H.o, Pv.PELVIS.hjc)) < 1e-9 && Math.abs(len(ax) - 1) < 1e-9 && a.SHOULDER_L.child === "HUMERUS_L" && a.SHOULDER_R.child === "HUMERUS_R",
-    `attachment frames ready for the future femurs (acetabular centre + axis) and skull (atlas); the glenoid frames carry the built humeri`);
+  check(ok && len(sub(H.o, Pv.PELVIS.hjc)) < 1e-9 && Math.abs(len(ax) - 1) < 1e-9 && a.SHOULDER_L.child === "HUMERUS_L" && a.SHOULDER_R.child === "HUMERUS_R" && a.HIP_L.child === "FEMUR_L" && a.HIP_R.child === "FEMUR_R",
+    `attachment frames: the acetabula (centre + axis) carry the built femurs and the glenoids the humeri; the skull frame (atlas) waits`);
 }
 // reset
 {

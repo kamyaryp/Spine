@@ -80,7 +80,7 @@ let mirr = 0; for (const k of Object.keys(L.landmarks)) { const a = w(L, k), b =
 let pmirr = 0;
 for (const r of rows) {
   const pose = P.find((p) => p.id === r.id).pose;
-  if (r.model.neutral || !pose.clavicle || JSON.stringify(pose.clavicle.L) !== JSON.stringify(pose.clavicle.R) || !SR.isZero({ ...pose, clavicle: undefined })) continue;
+  if (r.model.neutral || !pose.clavicle || JSON.stringify(pose.clavicle.L) !== JSON.stringify(pose.clavicle.R) || (pose.arm && JSON.stringify(pose.arm.L) !== JSON.stringify(pose.arm.R)) || !SR.isZero({ ...pose, clavicle: undefined })) continue;
   const mL = r.model.els[E.SCAP_L], mR = r.model.els[E.SCAP_R];
   for (const k of Object.keys(L.landmarks)) { const a = C.toWorld(mL, mL.landmarks[k]), b = C.toWorld(mR, mR.landmarks[k]); pmirr = Math.max(pmirr, len(sub(a, [-b[0], b[1], b[2]]))); }
 }
