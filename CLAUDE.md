@@ -42,7 +42,8 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
   - In `src/thorax-rig.js`: pelvis root and pelvic-joint rig, pelvic tilt demos, attachment frames for future femurs (`HIP_L` / `HIP_R`) and skull (`HEAD`).
   - Upper limbs (`src/arm-core.js`, 32 bones per side), the arm and hand rig and demos in `src/thorax-rig.js`, Arms / Hands controls in the lab, grip frames `HAND_L` / `HAND_R`, and the full-figure frame.
   - Lower limbs (`src/leg-core.js`, 32 bones per side: femur, patella, tibia, fibula, the 26 foot bones (7 tarsals, 5 metatarsals, 14 phalanges) and 2 hallux sesamoids), the leg and foot rig and demos in `src/thorax-rig.js`, Legs / Feet controls in the lab, sole frames `FOOT_L` / `FOOT_R`. Legs hang from the pelvis; feet are on the floor only at rest (floor contact is a later stage).
-- **Not started:** skull and face, floor contact, body surface, clothing.
+  - Skull (`src/head-core.js`): `CRANIUM` (21 fused bones as named regions, sutures drawn), `MANDIBLE`, `TEETH_UPPER` / `TEETH_LOWER` (32 teeth, FDI names); atlanto-occipital nod and tilt on C1, temporomandibular opening, protrusion and side shift with tooth guidance; Head and neck controls (the Neck region renamed), six head and jaw demos, a skull layer. The hyoid now moves halfway between C3 and the cranium.
+- **Not started:** floor contact, body surface, clothing.
 
 ### Open review points
 
@@ -50,7 +51,7 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 - Obturator foramen is a little narrow (58 × 29 mm).
 - Sacroiliac contact is ≈ 11 cm² per side, limited by the approved sacrum.
 - The SI rotation axis is fixed.
-- The hyoid follows C3 until a neck and jaw exist.
+- The hyoid moves halfway between C3 and the cranium (no soft tissue yet); before the head stage it followed C3 alone.
 - Raised-arm girdle mode (`ARM_GIRDLE` in `src/thorax-rig.js`, approved): with the arm raised the clavicle retraction is solved and may use the full referenced retraction and posterior rotation. The scapula still turns up only ≈ 22–24° (in vivo 45–50°); more would lift the medial border off the ribs.
 - Abduction is capped at 110° (`ARM.abductionCap`): beyond it the greater tubercle meets the acromion. External-rotation coupling was tested and did not help.
 - Root cause, unresolved: placing the scapula at the standing-CT rest angles (IR ≈ 29°, Yoshida 2022) on the approved clavicle puts its medial border 35–46 mm off the ribs. Clavicle retraction alone can't fix it (tested 0–35°). Needs 3D landmark reference data before changing the clavicle, scapula or rib cage.
@@ -59,7 +60,8 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 - Hip adduction of the straight leg is capped at 5° (`LEG.addCap`, the other leg); it crosses in front from ≈ 45° of flexion.
 - Arms follow the chest (approved), so a trunk side bend or twist swings the hanging arm into the thigh. Decided: in the demos Side bend left / right that arm moves out 20° and in Twist left / right 10° (`ARM_OUT` in `demoPoses`, `src/thorax-rig.js`); the spinal poses are unchanged. Leg to the side moves the left arm out 15°.
 - Knee is a fixed hinge (no screw-home or roll-back); patella turns ≈ 1 : 1 with the knee (in vivo ≈ 0.7); ankle and subtalar axes are fixed; the midfoot is rigid. Hip height is the approved 52 % of stature; the knee axis is at 27.9 %.
-- Element count is 236 of the renderer's 255; the skull will need care (or wider buffers).
+- Element count is 240 of the renderer's 254 (8-bit object index); further bones need wider buffers.
+- Head: vertex + 6 mm scalp is 1815 mm, 15 mm under the stature (approved atlas height + referenced cranium). Basion–dens interval 7.6 mm at rest but 4.9–12.5 mm through the nod (the nod axis is the approved atlas facets' curvature centre). Face slightly broad (bizygomatic 130, bigonial 102, ramus 61 mm; female means 124, 93, 55). No TMJ disc; straight 38° condylar path; one hinge axis. The cranium's bones are labelled regions, not separate shapes. The skull adds ≈ 20 % render time.
 
 ## Commands
 
@@ -70,11 +72,12 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 | `node tools/shoulder-check.js` | scapulae and shoulder girdle (12 checks) |
 | `node tools/pelvis-check.js` | hip bones, SI joints, symphysis, hyoid, pelvic rig (30 checks) |
 | `node tools/arm-check.js` | arms and hands: proportions, joint spaces, intersections, limits, rhythm, reset (17 checks, ≈ 1–2 min) |
+| `node tools/head-check.js` | skull, jaw and teeth: inventory, craniometrics, landmarks, head height, AO joint space and BDI, TMJ, occlusion and rest gap, jaw ranges and guidance, intersections in 54 poses, symmetry, limits, reset (21 checks, ≈ 2 min) |
 | `node tools/leg-check.js` | legs and feet: proportions, floor contact, joint spaces, intersections (limb, pelvis, other leg, arms), limits and caps, reset (20 checks, ≈ 30 s) |
 | `node tools/validate.js out` | spine validation (34 checks); report goes to `out/validation.md` |
 | `node tools/rig-report.js out/rig --report` | spinal limits, demonstrations, neutral restoration |
 
-All seven checks must pass. Note: `validate.js` without a directory argument writes `validation.md` into the repo root; always pass `out`.
+All eight checks must pass. Note: `validate.js` without a directory argument writes `validation.md` into the repo root; always pass `out`.
 
 ## Code map
 
@@ -88,7 +91,8 @@ All seven checks must pass. Note: `validate.js` without a directory argument wri
 | `src/pelvis-core.js` | hip bones, SI joints, pubic symphysis, hyoid |
 | `src/arm-core.js` | humerus, radius, ulna, carpals, metacarpals, phalanges, sesamoids; arm and hand kinematics |
 | `src/leg-core.js` | femur, patella, tibia, fibula, tarsals, metatarsals, toe phalanges, hallux sesamoids; leg and foot kinematics, clearance caps |
-| `src/thorax-rig.js` | full skeleton rig: rib cage, shoulder girdle, pelvis root and joints, arms, legs, attachment frames, demos |
+| `src/head-core.js` | cranium (bone regions, sutures), mandible, 32 teeth; head and jaw kinematics, tooth guidance |
+| `src/thorax-rig.js` | full skeleton rig: rib cage, shoulder girdle, pelvis root and joints, arms, legs, head and jaw, hyoid suspension, attachment frames, demos |
 | `src/spine-render.js` | ray caster and pixel-art pass |
 | `src/measure.js` | landmark measurements |
 | `app/shell.html`, `app/app.js` | the lab page and interface |

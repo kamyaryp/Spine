@@ -62,7 +62,7 @@ out.pelvis = {
     sacroiliac: "pose.root.nutation: sacrum (with the spine) turns relative to both hip bones about the transverse SI axis; ± " + Pv.ROM.nutation + "°",
     innominate: "pose.root.counter: hip bones rotate in opposite directions about the same axis (+ = left posterior); ± " + Pv.ROM.counter + "° each; the symphysis shears",
     jointElements: "SIJ_L / SIJ_R (articular cartilage) and PUBIC_SYMPHYSIS (interpubic disc) sit halfway between the bones they join",
-    hyoid: "no bony joint; follows C3 until the head and neck soft tissue exist" },
+    hyoid: "no bony joint; moves halfway between C3 and the cranium (stylohyoid ligaments, suprahyoid muscles) until the neck soft tissue exists" },
   rom: Pv.ROM, dimensions: { hipJointCentre: Pv.PELVIS.hjc, socketRadius: Pv.PELVIS.socketR, acetabulumInclinationDeg: Pv.PELVIS.inclination, acetabulumAnteversionDeg: Pv.PELVIS.anteversion,
     sacroiliacGap: Pv.PELVIS.siGap, interpubicGap: 2 * Pv.PELVIS.symphysisX },
   elements: sk.pelvis.els.map((e) => ({ id: e.id, name: e.name, kind: e.kind, side: e.side, restOrigin: r1v(e.o), between: e.between, follows: e.follows,
@@ -97,5 +97,19 @@ out.leg = {
   rom: Lg.ROM, construction: { key: Object.fromEntries(Object.entries(Lg.KEY).map(([k, v]) => [k, Array.isArray(v) ? v.map(r3) : v])), leg: Lg.LEG },
   elements: sk.leg.els.map((e) => ({ id: e.id, name: e.name, region: e.region, side: e.side, segment: e.seg, restOrigin: r1v(e.o), restRotation: e.R.map((row) => row.map(r3)) })),
   demos: TR.demoPoses().filter((d) => d.pose.leg && !TR.legsZero(d.pose)),
+};
+// head: cranium on the atlas, mandible on the cranium, teeth fixed in their arches
+const Hd = require("../src/head-core.js"), headEls = sk.els.filter((e) => e.kind === "head");
+out.head = {
+  about: "Skull: CRANIUM (21 fused bones as named regions, sutures drawn), MANDIBLE, TEETH_UPPER and TEETH_LOWER (16 teeth each, FDI numbers). Built in the head frame H: origin at the porion midpoint, Frankfurt plane horizontal (natural head position); element frames world-aligned at rest, origin = the joint centre the element turns about.",
+  hierarchy: { cranium: "on C1: atlanto-occipital nod about the axis of the atlas' superior facets (condyles carved as surfaces of revolution about it, 1.2 mm joint space), side tilt about the coronal curvature centre of the tilting side's facet",
+    mandible: "on the cranium: hinge rotation about the condyles' axis plus translation of each condyle down the articular eminence (side shift: the other side's condyle forward, Bennett shift keeps the intercondylar distance); the hinge opens further where the teeth guide it",
+    teeth: "upper teeth fixed to the cranium, lower teeth to the mandible", hyoid: "halfway between C3 and the cranium" },
+  controls: { keys: Object.keys(Hd.ZERO_HEAD()), limits: Hd.limits(), units: { nod: "deg (+ chin down)", tilt: "deg (+ left ear down)", open: "mm from rest at the incisors (− closes to occlusion)", protrude: "mm at the incisors", side: "mm at the incisors (+ left)" },
+    note: "85 % of the referenced ranges; nod with tilt and jaw forward with side shift each share one elliptical envelope; rest = mandibular rest position (lower incisors 3 mm below occlusion)" },
+  rom: Hd.ROM, construction: { head: Hd.HEAD, landmarksH: Hd.LM, tmj: Hd.TMJ, pathH: Hd.PATH.map(r3), headFrameOriginWorld: r1v(headEls[0].geo.O_H), aoAxisH: Hd.AO_H, open: Hd.OPEN },
+  elements: headEls.map((e) => ({ id: e.id, name: e.name, region: e.region, originH: r1v(e.H), restOrigin: r1v(e.o), restRotation: e.R.map((row) => row.map(r3)) })),
+  teeth: [...Hd.UT, ...Hd.LT].map((t) => ({ name: S.PART_NAMES[t.part], tipH: r1v(t.tip) })),
+  demos: TR.demoPoses().filter((d) => d.pose.head && !Hd.headZero(d.pose.head)),
 };
 const f = process.argv[2] || "spine-rig.json"; fs.writeFileSync(f, JSON.stringify(out, null, 1)); console.log("wrote", f, elements.length, "spine elements,", segments.length, "segments,", out.thorax.elements.length, "thorax elements");

@@ -217,7 +217,7 @@ function styliseCore(g, model, st0) {
   }
   // separate bones that touch without a depth jump (clavicle on the manubrium, rib head on its vertebra): a joint line,
   // drawn on the farther of the two. Applies to skeletal elements added after the spine; spine-only pairs are unchanged.
-  const THX = { rib: 1, sternum: 1, clavicle: 1, scapula: 1, hip: 1, hyoid: 1, arm: 1, leg: 1 }, SOFT = { cartilage: 1, disc: 1, joint: 1 };
+  const THX = { rib: 1, sternum: 1, clavicle: 1, scapula: 1, hip: 1, hyoid: 1, arm: 1, leg: 1, head: 1 }, SOFT = { cartilage: 1, disc: 1, joint: 1 };
   const joint = (p, q) => { const a = model.els[objOf[p] - 1], b = model.els[objOf[q] - 1];
     return a && b && a !== b && (THX[a.kind] || THX[b.kind]) && !SOFT[a.kind] && !SOFT[b.kind] && depth[q] <= depth[p]; };
   let lab = new Uint8Array(n);
@@ -233,7 +233,7 @@ function styliseCore(g, model, st0) {
     if (edge && st.outline) lab[p] = 1; else if (inner && st.lines) lab[p] = tone[p] >= 1 ? 2 : 1;
   }
   // foramen walls read as holes: darkest tone
-  for (let p = 0; p < n; p++) if (lab[p] >= 2 && partOf[p] === 19) lab[p] = 2;
+  for (let p = 0; p < n; p++) if (lab[p] >= 2 && (partOf[p] === 19 || (partOf[p] >= 201 && partOf[p] <= 203) || partOf[p] === 160)) lab[p] = 2;   // foramen walls; sutures, tooth contacts, orbits and nasal cavity (head-core LINE_PARTS)
   // rim light on top edges, step down above bottom edges
   const isEdge = (x, y) => { const v = at(lab, x, y, 0); return v === 1 || v === 0; };
   if (st.rim) { const out = lab.slice();

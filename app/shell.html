@@ -218,6 +218,7 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <label class="check" for="layer-hyoid"><input type="checkbox" id="layer-hyoid"> Hyoid</label>
           <label class="check" for="layer-arms"><input type="checkbox" id="layer-arms"> Arms and hands</label>
           <label class="check" for="layer-legs"><input type="checkbox" id="layer-legs"> Legs and feet</label>
+          <label class="check" for="layer-head"><input type="checkbox" id="layer-head"> Skull, jaw and teeth</label>
           <label class="check" for="labels"><input type="checkbox" id="labels"> Anatomical labels</label>
           <label class="check" for="guides"><input type="checkbox" id="guides"> Centre guides</label>
           <div class="sub">Diagnostic colouring</div>
@@ -271,6 +272,8 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <dl class="kv" id="arm-info"></dl>
           <div class="sub">Legs (left / right)</div>
           <dl class="kv" id="leg-info"></dl>
+          <div class="sub">Head and jaw</div>
+          <dl class="kv" id="head-info"></dl>
           <details class="inner adv"><summary>Segment angles</summary><div><div id="seg-table"></div></div></details>
           <div class="sub">How movement works</div>
           <ul class="notes">
@@ -324,6 +327,9 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
 </script>
 <script id="leg-src">
 /*LEG*/
+</script>
+<script id="head-src">
+/*HEAD*/
 </script>
 <script id="thorax-rig-src">
 /*THORAXRIG*/

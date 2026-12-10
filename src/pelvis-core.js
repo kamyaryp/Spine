@@ -409,7 +409,7 @@ function build(spine) {
   const c3Front = C.toWorld(C3, [0, -C3.hc * 0.2, C3.D / 2]);
   const hy = [0, c3Front[1] - 2, c3Front[2] + 34 + 4];
   els.push({ kind: "hyoid", id: "HYOID", name: "Hyoid", region: "hyoid", side: "M", o: hy, R: I(), psi: 0, follows: "C3",
-    note: "suspended by muscles and ligaments: no bony joint; follows C3 as a stand-in until the head and neck soft tissue exist" });
+    note: "suspended by muscles and ligaments: no bony joint; moves halfway between C3 and the cranium (thorax-rig) until the neck soft tissue exists" });
   return { els, landmarks: LM, acetN: ACET_N, pelvis: PELVIS, rom: ROM, siAxis: { o: [0, SIJ_C[1] - 4, SIJ_C[2] - 6], u: [1, 0, 0] } };
 }
 C.registerKind && C.registerKind("hip", compileHip);

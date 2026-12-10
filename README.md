@@ -11,17 +11,17 @@ The lab has exactly three tabs:
 
 | Tab | Status | What it shows |
 |---|---|---|
-| **Skeleton** | spine, rig, rib cage, clavicles approved; scapulae, pelvis, hyoid and upper limbs awaiting review | the trunk skeleton (C1–C7, T1–T12, L1–L5, sacrum, coccyx, 23 discs, 12 rib pairs with their costal cartilages, sternum, both clavicles, both scapulae, both hip bones with the sacroiliac joints and pubic symphysis, the hyoid) and both upper limbs (humerus, radius, ulna, carpus, metacarpals, phalanges, thumb sesamoids). Skull, face and lower limbs are not built yet |
+| **Skeleton** | spine, rig, rib cage, clavicles approved; scapulae, pelvis, hyoid, upper and lower limbs and skull awaiting review | the trunk skeleton (C1–C7, T1–T12, L1–L5, sacrum, coccyx, 23 discs, 12 rib pairs with their costal cartilages, sternum, both clavicles, both scapulae, both hip bones with the sacroiliac joints and pubic symphysis, the hyoid) both upper limbs (humerus, radius, ulna, carpus, metacarpals, phalanges, thumb sesamoids), both lower limbs (femur, patella, tibia, fibula, tarsus, metatarsals, phalanges, hallux sesamoids) and the skull (cranium, mandible, 32 teeth). Floor contact, body and clothing are not built yet |
 | **Body** | not started | muscle and soft tissue around the skeleton (weight is accounted for here) |
 | **Clothing** | not started | close-fitting garments following the body |
 
 The Skeleton tab is built around one workflow: view the character → choose an angle → pick or adjust a movement → play it → export.
 
 - **Preview first.** The preview takes most of the window. Above it: Front, ¾, Side, Back and ¾ back, a Right / Left switch for the side of the body facing the camera, a small top-down compass, and zoom (Fit, −, +). Fit always fits the whole frame, below 1× when needed (crisp whole-number zoom from 1× up). Below it: Play / Pause (Space) and Reset pose.
-- **Movement.** Presets first (spinal, shoulder, two controlled pelvic tilts, arm and hand movements). *Adjust pose* (collapsed) has Neck, Upper back, Lower back, Shoulders, Pelvis, Arms and Hands, each with plain controls (Bend forward / back, Bend sideways, Twist; Raise / lower, Forward / back, Shoulder blade rotation; Tilt, Hip hike, Turn; Raise forward / back, Raise sideways, Turn the upper arm, Bend the elbow, Turn the forearm; Bend the wrist, Tilt the wrist, Fingers, Spread the fingers, Thumb) and the value beside each. Both shoulders, both arms and both hands move together unless unlinked. The pelvis has a small *Advanced: pelvic joints* subsection (sacroiliac nutation, hip bone counter-rotation).
-- **Visibility** (collapsed): spine, rib cage, shoulder girdle, pelvis, hyoid, arms and hands, anatomical labels, centre guides, diagnostic colouring. Labels and guides start off.
+- **Movement.** Presets first (spinal, shoulder, two controlled pelvic tilts, arm, hand, leg, foot, head and jaw movements). *Adjust pose* (collapsed) has nine regions — Head and neck, Upper back, Lower back, Shoulders, Pelvis, Arms, Hands, Legs and Feet — each with plain controls (Bend forward / back, Bend sideways, Twist, and for the head Nod, Tilt, Open the mouth, Jaw forward, Jaw to the side; Raise / lower, Forward / back, Shoulder blade rotation; Tilt, Hip hike, Turn; Raise forward / back, Raise sideways, Turn the upper arm, Bend the elbow, Turn the forearm; Bend the wrist, Tilt the wrist, Fingers, Spread the fingers, Thumb) and the value beside each. Both shoulders, both arms and both hands move together unless unlinked. The pelvis has a small *Advanced: pelvic joints* subsection (sacroiliac nutation, hip bone counter-rotation).
+- **Visibility** (collapsed): spine, rib cage, shoulder girdle, pelvis, hyoid, arms and hands, legs and feet, skull, jaw and teeth, anatomical labels, centre guides, diagnostic colouring. Labels and guides start off.
 - **Appearance** (collapsed): palette presets and custom colours, background, pixel detail (mm per pixel, independent of zoom), lighting, pixel rules, style JSON, and *Reset appearance*, which resets only these.
-- **Technical details** (collapsed): range-of-motion envelopes, rib-cage response, shoulder girdle, pelvis (pose, joint spaces, hip joint centres), arms (elevation, glenohumeral share, elbow, forearm, wrist, finger joints), segment angles, how movement works.
+- **Technical details** (collapsed): range-of-motion envelopes, rib-cage response, shoulder girdle, pelvis (pose, joint spaces, hip joint centres), arms (elevation, glenohumeral share, elbow, forearm, wrist, finger joints), legs (hip, knee and patella, ankle, subtalar, big toe), head and jaw (nod, tilt, mouth opening, jaw position, hinge, condyle glide, guidance), segment angles, how movement works.
 - **Export:** *Artwork PNG* is the clean sprite (transparent, palette colours, 1 px per pixel, no labels, guides or diagnostic colours). *Preview PNG* is exactly what the preview shows, at 2×.
 - **Narrow screens:** the preview comes first and stays pinned while the settings scroll below it.
 
@@ -112,7 +112,7 @@ Added around the approved sacrum and coccyx (unchanged) and the approved hip axi
 - **Rig:** the pelvis is the root. *Tilt*, *Hip hike* and *Turn* (pose.root, ±15°, ±10°, ±10°) rotate both hip bones and the sacrum together about the hip axis — one transform, applied once; the spine's own angles ride on top, so pelvic movement is never applied twice. Separate, much smaller relative movement at the pelvic joints: sacroiliac **nutation / counternutation** (sacrum, with the spine, against both hip bones about the transverse SI axis, ±2°; Sturesson 1989/2000) and **counter-rotation** of the hip bones (±0.5° each, single-leg-stance values; the symphysis shears ≤ 1.5 mm, Walheim & Selvik 1984). Inputs beyond these are clamped. Zero input returns the rest skeleton itself.
 - **Demonstrations:** *Pelvic tilt forward* and *Pelvic tilt back*: the pelvis tilts 10° and the lumbar spine compensates by the same angle, so T12 and everything above stay upright (exact).
 - **Attachment frames** (in every posed model and in `export-rig.js`): acetabulum centre and axis of each hip bone (now carrying the femurs), glenoid centre and normal of each scapula (now carrying the humeri), atlas top (future skull), and a grip frame on each hand.
-- **Hyoid:** `HYOID`, U-shaped body with greater and lesser horns, at the level of C3 (the most common level in women), body ≈ 37 mm in front of C3. It has no bony joint; until the head and neck soft tissue exist it follows C3 as a stand-in.
+- **Hyoid:** `HYOID`, U-shaped body with greater and lesser horns, at the level of C3 (the most common level in women), body ≈ 37 mm in front of C3. It has no bony joint; since the head stage it moves halfway between C3 and the cranium (see *Head*).
 - **Approximations for review:** obturator foramen 58 × 29 mm (a little narrow); sacroiliac contact ≈ 11 cm² per side, limited by the approved sacrum's lateral surface (adult auricular surfaces ≈ 12–18 cm²); the pelvic-joint axis is a fixed transverse axis (real SI motion is helical and small); the hyoid's position will be revisited with the mandible and neck.
 
 | Command | Output |
@@ -168,12 +168,39 @@ Added on the hip bones without changing the approved spine, rib cage, shoulder g
 |---|---|
 | `node tools/leg-check.js [--json out.json]` | inventory and IDs, proportions and joint heights, standing on the floor, joint spaces, no intersections within the limb, with the pelvis (hip impingement), the other leg and the arms at rest, in every demonstration and at 19 range ends, symmetry, limits and clearance caps, joint centres, pelvic tilt, attachment frames, frame fit, exact reset |
 
+## Head
+
+Added on the approved atlas (C1) without changing the spine, rib cage, shoulder girdle, pelvis, arms or legs.
+
+- **Bones** (4 elements, stable IDs): `CRANIUM` — the 21 bones of the adult skull fused by sutures (frontal, parietals, temporals, occipital, sphenoid, ethmoid, nasals, maxillae, zygomatics, lacrimals, palatines, inferior nasal conchae, vomer) as one rigid element whose bones are named hover regions, with the sutures drawn as lines and the orbits and nasal cavity drawn dark; `MANDIBLE` (body, mental region, ramus, condyle, coronoid process); `TEETH_UPPER` and `TEETH_LOWER`, 16 teeth each, every tooth a named part with its FDI number (11–18, 21–28, 31–38, 41–48), sitting in sockets 0.3 mm wide (periodontal space).
+- **Construction:** the skull is built in a head frame with its origin at the porion midpoint and the Frankfurt plane (porion – orbitale) level, the natural head position of relaxed standing. The occipital condyles are carved as surfaces of revolution about the atlanto-occipital axis given by the approved atlas' superior facets, 1.2 mm from them, so nodding keeps the joint space. Teeth use Wheeler's crown and root dimensions on a Class I arch (overbite 2 mm, occlusal plane 9°); the lower arch is placed by search so the teeth meet 0.4 mm apart.
+- **Measured** (`tools/head-check.js`; female means from Howells 1973 in brackets): maximum length g–op 181 mm (176), breadth eu–eu 136 (137), bizygomatic 130 (124), basion–bregma 133 (128), upper face n–pr 65 (65), face n–me 116 (113), bigonial 102 (93), ramus 61 (55). The vertex is at 1809 mm; with ≈ 6 mm of scalp the head reaches 1815 mm, 15 mm under the 1830 mm stature (open point below).
+- **Joints:** atlanto-occipital joint space 1.2–1.3 mm through the whole nod and tilt range; temporomandibular joint space 1.4–2.3 mm (built 2.5 mm to the fossa and the articular eminence; the articular disc between them is not built); teeth in occlusion 0.5 mm apart at the closest, premolars and molars within 1.2 mm, incisors and canines 1.3 mm behind the upper ones.
+- **Rig:** C1 → cranium (atlanto-occipital: *Nod* about the facets' axis; *Tilt* about the coronal curvature centre of the tilting side's facet) → mandible (temporomandibular). *Open the mouth*: pure hinge rotation for the first 11°, then hinge with the condyles gliding down the eminence at 38° to the Frankfurt plane; *Jaw forward*: both condyles forward; *Jaw to the side*: the other side's condyle forward, the working condyle shifting sideways only as much as the rigid mandible needs (Bennett shift). Where the lower incisors or canines would run into the upper teeth, the hinge opens just enough to keep 0.3 mm (incisal and canine guidance). Upper teeth move with the cranium, lower teeth with the mandible. Rest (Reset) is the mandibular rest position: lower incisors 3 mm below occlusion.
+- **Ranges** (85 % of the referenced ranges, as everywhere): nod 8.5° chin down, 12.8° chin up (C0–C1 ≈ 10° flexion, 15° extension), tilt ±4.3° (≈ 5°); opening 38 mm between the incisal edges (45 mm), jaw forward 7.6 mm (9 mm), to the side ±8.5 mm (10 mm), with the condyles gliding up to 14 mm (in vivo ≈ 12–20 mm). Nod with tilt and jaw forward with side shift each share one elliptical envelope.
+- **Controls and demonstrations:** the *Neck* region is now *Head and neck* (still nine region buttons): Bend, Side bend and Twist move C1–C7 as before; below them *Nod* and *Tilt* (head on the atlas) and *Open the mouth*, *Jaw forward*, *Jaw to the side*. Presets *Nod*, *Chin up*, *Head tilt*, *Open mouth*, *Jaw forward*, *Jaw to the side*. Visibility has a *Skull, jaw and teeth* layer; Technical details show the head and jaw (nod, tilt, mouth opening, jaw position, hinge angle, condyle glide, guidance).
+- **Attachment:** the `HEAD` frame on C1 now names the cranium.
+- **Changes to existing behaviour:** the hyoid no longer follows C3 alone: it moves halfway between C3 and the cranium (it hangs from the skull by the stylohyoid ligaments and suprahyoid muscles); without this, a full neck twist with the jaw shifted to the side put the mandible 1.6 mm into the hyoid. The renderer's joint line between touching bones now includes the head elements, and the darkest line tone is also used for sutures, tooth contacts, the orbits and the nasal cavity (as it already was for foramen walls). The lab's render workers weight the skull's cost (it is ≈ 7× costlier per unit of box than other bones). The full figure now takes ≈ 20 % longer to render.
+- **Approximations and open points for review:**
+  - The head reaches 1815 mm with scalp, 15 mm under the stature: the approved atlas height plus referenced cranial dimensions do not add up to 1830 mm. Raising the head would need a taller neck or a larger cranium than the female references; neither was changed.
+  - The basion–dens interval is 7.6 mm at rest (normal ≤ 8.5 mm on CT) but swings from 4.9 to 12.5 mm through the nod range, because the nod axis is the curvature centre of the approved atlas facets, ≈ 23 mm from the basion.
+  - Bizygomatic (130 mm), bigonial (102 mm) and ramus height (61 mm) are above the female means, within ≈ 2 SD; the face is slightly broad.
+  - The cranium is one rigid element; its 21 bones are labelled regions bounded by geometric rules (planes through bregma, lambda, pterion and asterion; face rules), not individually modelled bones. The inside of the skull (cranial fossae, sinuses) and the fine base (foramina other than the foramen magnum, pterygoid plates, styloid detail) are simplified.
+  - The temporomandibular joint has no articular disc; the condylar path is a straight line at 38°, not the S-shaped eminence; the jaw rotation is a single hinge axis through both condyles.
+  - The atlanto-occipital tilt pivots about one facet's centre at a time (a fixed axis per side); the joint does not couple tilt with rotation.
+- **References:** Howells 1973, Martin & Saller 1957, Bass (cranial and mandibular measurements, landmarks); Standring, *Gray's Anatomy* 42e; Ash & Nelson, *Wheeler's Dental Anatomy* (teeth, arch form, occlusion); Okeson, *Management of Temporomandibular Disorders and Occlusion* (rest position, condylar movement, jaw ranges, guidance); White & Panjabi 1990, Panjabi et al. 1988 (C0–C1 ranges); Harris et al. 1994, Rojas et al. 2007 (basion–dens interval).
+
+| Command | Output |
+|---|---|
+| `node tools/head-check.js [--json out.json]` | inventory and named parts, craniometrics, landmarks, head height, head position, atlanto-occipital joint space and basion–dens interval through nod and tilt, TMJ space, occlusion and rest gap, jaw ranges and tooth guidance, no intersections of skull, jaw and teeth with any bone in 54 poses (every demonstration, range ends, the neck at its limits with the head and jaw), symmetry, limits and envelopes, attachment, frame fit, exact reset (≈ 2 min) |
+
 ## Pixel style
 
 One model, every view: each bone is a signed distance field in millimetres, projected orthographically. Light is fixed to the
 camera (top left). 4×4 supersampling, hard tone steps, 3×3 majority clusters (no lone pixels), 1 px outline, contour lines where
 depth jumps more than 3 mm (never single dots), rim light on top edges, darkest tone kept for lines and cavities. Where two
-thorax bones touch without a depth jump (clavicle on the manubrium, rib head on its vertebra) a joint line separates them.
+thorax, limb or skull bones touch without a depth jump (clavicle on the manubrium, rib head on its vertebra, jaw on the skull) a joint
+line separates them. Sutures, tooth contacts, the orbits and the nasal cavity use the darkest line tone, like foramen walls.
 
 | | outline | line | shade | mid | light | highlight |
 |---|---|---|---|---|---|---|
@@ -192,7 +219,8 @@ thorax bones touch without a depth jump (clavicle on the manubrium, rib head on 
 | `src/pelvis-core.js` | both hip bones, sacroiliac joints, pubic symphysis and hyoid: reference data, shapes, placement on the sacrum, pelvic-joint ranges |
 | `src/arm-core.js` | both upper limbs: reference data, bone shapes and joint surfaces, ranges of motion, hand shapes, forward kinematics, scapulohumeral rhythm |
 | `src/leg-core.js` | both lower limbs: reference data, bone shapes and joint surfaces, ranges of motion and clearance caps, toe shapes, forward kinematics, patellar tracking |
-| `src/thorax-rig.js` | the full skeleton rig: rib-cage response to spinal poses, shoulder girdle solver, pelvis root and pelvic joints, arms, legs, attachment frames, demonstrations |
+| `src/head-core.js` | the skull: cranium (bone regions, sutures), mandible and 32 teeth; reference data, landmarks, atlanto-occipital and temporomandibular kinematics, tooth guidance |
+| `src/thorax-rig.js` | the full skeleton rig: rib-cage response to spinal poses, shoulder girdle solver, pelvis root and pelvic joints, arms, legs, head and jaw, hyoid suspension, attachment frames, demonstrations |
 | `src/spine-render.js` | ray caster and the pixel-art pass |
 | `src/measure.js` | landmark measurements from the model |
 | `app/` | the lab's page (`shell.html`) and interface (`app.js`) |
@@ -203,7 +231,7 @@ thorax bones touch without a depth jump (clavicle on the manubrium, rib head on 
 | `node tools/build.js` | rebuilds `index.html` |
 | `node tools/render-views.js out 4` | the eight spine views as transparent PNGs in `out/` |
 | `node tools/validate.js out` | validation report: counts, curves, balance, lengths, contacts, view consistency |
-| `node tools/export-rig.js out/spine-rig.json` | element frames, motion segments, pivots, limits, coupling, demo poses, the thorax, shoulder girdle, pelvis, arms and legs (frames, joints, attachments, limits, hand and toe shapes, attachment frames for the skull, hands and feet) |
+| `node tools/export-rig.js out/spine-rig.json` | element frames, motion segments, pivots, limits, coupling, demo poses, the thorax, shoulder girdle, pelvis, arms and legs (frames, joints, attachments, limits, hand and toe shapes, attachment frames for the hands and feet) and the head (frames, joints, landmarks, teeth, limits) |
 
 ## Credits
 
