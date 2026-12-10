@@ -18,6 +18,7 @@ const Th = NODE ? require("./thorax-core.js") : root.ThoraxCore;
 const SR = NODE ? require("./spine-rig.js") : root.SpineRig;
 const Sh = NODE ? require("./shoulder-core.js") : root.ShoulderCore;
 const Pv = NODE ? require("./pelvis-core.js") : root.PelvisCore;
+const Ar = NODE ? require("./arm-core.js") : root.ArmCore;
 const ROM = NODE ? require("./spine-rom.js") : root.SpineROM;
 const DEG = Math.PI / 180;
 
@@ -75,8 +76,8 @@ function solveLin(A, b) {   // Gaussian elimination with partial pivoting
 
 // ---------- skeleton = spine + thorax ----------
 function buildSkeleton() {
-  const spine = C.build(), thorax = Th.build(spine), shoulder = Sh.build(spine, thorax), pelvis = Pv.build(spine);
-  return { spine, thorax, shoulder, pelvis, els: [...spine.els, ...thorax.els, ...shoulder.els, ...pelvis.els], nSpine: spine.els.length };
+  const spine = C.build(), thorax = Th.build(spine), shoulder = Sh.build(spine, thorax), pelvis = Pv.build(spine), arm = Ar.build(spine, thorax, shoulder);
+  return { spine, thorax, shoulder, pelvis, arm, els: [...spine.els, ...thorax.els, ...shoulder.els, ...pelvis.els, ...arm.els], nSpine: spine.els.length };
 }
 function makeRig(sk) {
   const spineRig = SR.makeRig(sk.spine);
@@ -100,16 +101,26 @@ function makeRig(sk) {
 const SC = ROM.SC, ST = ROM.ST, K = ROM.SETTINGS.conservative;
 const clavLimits = () => ({ elev: [-SC.depression * K, SC.elevation * K], prot: [-SC.retraction * K, SC.protraction * K], rot: [0, SC.posteriorRotation * K],
   up: [-ST.downwardRotation * K, ST.upwardRotation * K] });
+// Raised-arm girdle mode (arm elevation > 0). Arm elevation uses the girdle further than the girdle controls alone:
+// upward rotation may reach 85 % of the with-arm range (ST.withArm, Ludewig 2009 / McClure 2001), and the clavicle may use
+// its full referenced sternoclavicular retraction (22.5°) and posterior rotation (27.5°, Neumann), as it does in vivo
+// during elevation (Ludewig 2009: retraction ≈ 15–20°, posterior rotation ≈ 30°). Clavicle retraction becomes a solved
+// unknown so the scapula can turn up while its medial border keeps gliding on the ribs; clavicle elevation is held close
+// to the rhythm (in vivo ≈ 10°). The AC range (ST.acRange) and every girdle-only behaviour are unchanged.
+const ARM_GIRDLE = { up: ST.withArm * K, retraction: SC.retraction, posteriorRotation: SC.posteriorRotation, elevWeight: 1.5, protWeight: 0.05, contactWeight: 4 };
+const armMode = (q) => !!(q && q.arm && q.arm.elevation > 0);
 // pose.clavicle[side] = { elev, prot, up }: the shoulder-girdle controls of one side. elev / prot drive the clavicle at the
 // sternoclavicular joint; up is scapular upward rotation. The clavicle's axial rotation and the scapula's tilt and
 // internal rotation are solved (rot, if present in older poses, is ignored).
 const ZERO_CLAV = () => ({ L: { elev: 0, prot: 0, up: 0 }, R: { elev: 0, prot: 0, up: 0 } });
 const clavZero = (p) => !p || !p.clavicle || ["L", "R"].every((s) => !p.clavicle[s] || Object.values(p.clavicle[s]).every((v) => !v));
-const isZero = (p) => SR.isZero(p) && clavZero(p);
+const ZERO_ARMS = () => ({ L: Ar.ZERO_ARM(), R: Ar.ZERO_ARM() });
+const armsZero = (p) => !p || !p.arm || ["L", "R"].every((s) => Ar.armZero(p.arm[s]));
+const isZero = (p) => SR.isZero(p) && clavZero(p) && armsZero(p);
 // pose.root = whole pelvis (tilt, obliquity, rotation about the hip axis: spine, sacrum and both hip bones together, applied
 // once at the root) + the small relative movements at the pelvic joints: nutation (sacrum against both hip bones) and
 // counter (antagonistic rotation of the hip bones against the sacrum, + = left hip bone posterior).
-const ZERO = () => { const z = { ...SR.ZERO(), clavicle: ZERO_CLAV() }; z.root = { ...z.root, nutation: 0, counter: 0 }; return z; };
+const ZERO = () => { const z = { ...SR.ZERO(), clavicle: ZERO_CLAV(), arm: ZERO_ARMS() }; z.root = { ...z.root, nutation: 0, counter: 0 }; return z; };
 const pelvisLimits = () => ({ tilt: ROM.SETTINGS.root.tilt, obliquity: ROM.SETTINGS.root.obliquity, rotation: ROM.SETTINGS.root.rotation, nutation: Pv.ROM.nutation, counter: Pv.ROM.counter });
 // halfway between two rigid transforms (joint cartilage that belongs to both bones)
 function halfway(A, B, p) {
@@ -126,7 +137,8 @@ function attachments(els) {
   for (const s of ["L", "R"]) {
     const h = E[`HIP_${s}`], R = Rof(h), mirN = s === "L" ? Pv.ACET_N : [-Pv.ACET_N[0], Pv.ACET_N[1], Pv.ACET_N[2]];
     out[`HIP_${s}`] = { parent: h.id, child: `FEMUR_${s} (not built)`, o: h.o.slice(), axis: mv(R, mirN), x: mv(R, [1, 0, 0]), y: mv(R, [0, 1, 0]), z: mv(R, [0, 0, 1]), radius: Pv.PELVIS.socketR };
-    const sc = E[`SCAP_${s}`]; if (sc) { const Rs = Rof(sc); out[`SHOULDER_${s}`] = { parent: sc.id, child: `HUMERUS_${s} (not built)`, o: W(sc, sc.glenoid.c), axis: mv(Rs, sc.glenoid.n) }; }
+    const sc = E[`SCAP_${s}`]; if (sc) { const Rs = Rof(sc); out[`SHOULDER_${s}`] = { parent: sc.id, child: E[`HUMERUS_${s}`] ? `HUMERUS_${s}` : `HUMERUS_${s} (not built)`, o: W(sc, sc.glenoid.c), axis: mv(Rs, sc.glenoid.n) }; }
+    if (E[`MC3_${s}`]) out[`HAND_${s}`] = { ...Ar.gripFrame(els, s), child: "hand-held equipment (bar, dumbbell): grip centre and bar axis" };
   }
   const c1 = E.C1; if (c1) { const R = Rof(c1); out.HEAD = { parent: "C1", child: "SKULL (not built): occipital condyles on the atlas", o: W(c1, [0, c1.hc / 2, 0]), y: mv(R, [0, 1, 0]), z: mv(R, [0, 0, 1]) }; }
   const hy = E.HYOID; if (hy) out.HYOID = { parent: "none (suspended)", follows: hy.follows, o: hy.o.slice() };
@@ -136,11 +148,18 @@ function attachments(els) {
 // sternoclavicular rotation (left side; the right side is mirrored) about the joint centre
 // combined motions share one envelope (as in the spinal rig): |(e, p, r) / limits|_2 <= 1
 function clavSolve(a) {
+  if (a && a.raw) return { elev: a.elev, prot: a.prot, up: a.up, envelope: 0, scaled: false, arm: a.arm || null };
   const lim = clavLimits(), cl = (v, r) => Math.max(r[0], Math.min(r[1], v || 0));
+  // arm elevation adds the scapulohumeral rhythm to the user's girdle input (raised-arm mode, ARM_GIRDLE above): upward
+  // rotation up to 85 % of ST.withArm, clavicle elevation and retraction as rhythm targets that the girdle solver may
+  // leave (retraction up to the full referenced range). Without arm elevation nothing changes.
+  const nE = (x) => x / (x >= 0 ? lim.elev[1] : -lim.elev[0]), nP = (x) => x / (x >= 0 ? lim.prot[1] : -lim.prot[0]), nU = (x) => x / (x >= 0 ? lim.up[1] : -lim.up[0]);
   let e = cl(a.elev, lim.elev), p = cl(a.prot, lim.prot), u = cl(a.up, lim.up);
-  const n = Math.hypot(e / (e >= 0 ? lim.elev[1] : -lim.elev[0]), p / (p >= 0 ? lim.prot[1] : -lim.prot[0]), u / (u >= 0 ? lim.up[1] : -lim.up[0]));
+  const n = Math.hypot(nE(e), nP(p), nU(u));
   if (n > 1) { e /= n; p /= n; u /= n; }
-  return { elev: e, prot: p, up: u, envelope: n, scaled: n > 1 };
+  const r = a.arm;
+  if (r && r.elevation > 0) { u = cl(u + r.up, [lim.up[0], ARM_GIRDLE.up]); e = cl(e + r.elev, lim.elev); p = cl(p + r.prot, [-ARM_GIRDLE.retraction, lim.prot[1]]); }
+  return { elev: e, prot: p, up: u, envelope: n, scaled: n > 1, arm: r || null };
 }
 // sternoclavicular rotation for given angles (left side; right mirrored): axial (posterior) rotation about the clavicle's
 // rest axis, then elevation about the AP axis, then protraction about the vertical axis
@@ -200,15 +219,15 @@ function solveShoulderL(rig, Tst, ribsT, input) {
   // continuation: large inputs are approached in steps from rest, each step starting from the previous solution,
   // so the solver follows the gliding path instead of jumping to a distant (unnatural) solution
   const q0 = clavSolve(input || {}), N = Math.max(1, Math.ceil(Math.max(Math.abs(q0.elev) / 8, Math.abs(q0.prot) / 6, Math.abs(q0.up) / 6)));
-  let x = [0, 0, 0, 0, 0], res = null;
-  for (let s = 1; s <= N; s++) { res = solveShoulderStep(rig, "L", Tst, ribsT, { elev: q0.elev * s / N, prot: q0.prot * s / N, up: q0.up * s / N }, x); x = res.x; }
+  let x = armMode(q0) ? [0, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 0], res = null;
+  for (let s = 1; s <= N; s++) { res = solveShoulderStep(rig, "L", Tst, ribsT, { raw: true, arm: q0.arm, elev: q0.elev * s / N, prot: q0.prot * s / N, up: q0.up * s / N }, x); x = res.x; }
   res.input = q0; return res;
 }
 function solveShoulderStep(rig, side, Tst, ribsT, input, x0) {
   const S = rig.shoulder[side], clav = S.clav, q = clavSolve(input || {}), lim = clavLimits();
-  const glide = rig.sk.shoulder.glide, Rn = (x) => x * DEG;
+  const glide = rig.sk.shoulder.glide, Rn = (x) => x * DEG, AM = armMode(q);
   const pose = (x) => {
-    const Tc = comp(Tst, about(clavRaw(side, q.elev + x[0], q.prot, x[1], clav.joint.axis), clav.joint.pivot));
+    const Tc = comp(Tst, about(clavRaw(side, q.elev + x[0], q.prot + (x[5] || 0), x[1], clav.joint.axis), clav.joint.pivot));
     const Ts = comp(Tc, about(rotvec([Rn(x[2]), Rn(x[3]), Rn(x[4])]), S.J));
     return { Tc, Ts };
   };
@@ -220,14 +239,16 @@ function solveShoulderStep(rig, side, Tst, ribsT, input, x0) {
     let acMin = 1e9; const iTs = inv(Ts);
     for (const p of S.acPts) { const w = app(iTs, app(Tc, p)), l = C.toLocal(S.scap, w), d = S.sc.sdf(l[0], l[1], l[2]); if (d < acMin) acMin = d; }
     r.push(acMin < 0.5 ? 4 * (0.5 - acMin) : acMin > 3 ? 2 * (acMin - 3) : 0);
-    S.contacts.forEach((p, i) => r.push(2 * (glide(side, app(Ts, p), ribsT) - S.g0[i])));
+    S.contacts.forEach((p, i) => r.push((AM ? ARM_GIRDLE.contactWeight : 2) * (glide(side, app(Ts, p), ribsT) - S.g0[i])));
     S.extra.forEach((p, i) => { const g = glide(side, app(Ts, p), ribsT), m = Math.min(soft, S.gx[i]); r.push(g < m ? 3 * (m - g) : 0); });
     if (urTarget != null) r.push(1.5 * (angleSet(side, wl(Ts), Tst).ur - urTarget));
     const e = q.elev + x[0], over = (v, a, b) => (v < a ? a - v : v > b ? v - b : 0);
     // clavicle elevation follows the user exactly unless upward rotation asks for more; the clavicle's axial rotation and
-    // the AC rotations are kept as small as the gliding allows
-    r.push((urTarget == null ? 5 : 0.12) * x[0], 0.04 * x[1], 0.08 * x[2], 0.08 * x[3], 0.08 * x[4]);
-    r.push(4 * over(e, lim.elev[0], lim.elev[1]), 4 * over(x[1], -5, lim.rot[1]), 10 * over(Math.hypot(x[2], x[3], x[4]), 0, ST.acRange));
+    // the AC rotations are kept as small as the gliding allows. Raised-arm mode: elevation stays nearer the rhythm, the
+    // clavicle may retract (x[5]) and rotate posteriorly through its full referenced ranges.
+    r.push((urTarget == null ? 5 : AM ? ARM_GIRDLE.elevWeight : 0.12) * x[0], 0.04 * x[1], 0.08 * x[2], 0.08 * x[3], 0.08 * x[4]);
+    r.push(4 * over(e, lim.elev[0], lim.elev[1]), (AM ? 12 : 4) * over(x[1], -5, AM ? ARM_GIRDLE.posteriorRotation : lim.rot[1]), 10 * over(Math.hypot(x[2], x[3], x[4]), 0, ST.acRange));
+    if (AM) r.push(ARM_GIRDLE.protWeight * (x[5] || 0), 12 * over(q.prot + (x[5] || 0), -ARM_GIRDLE.retraction, lim.prot[1]));
     return r;
   };
   const lm = (x0, urTarget) => {
@@ -251,9 +272,12 @@ function solveShoulderStep(rig, side, Tst, ribsT, input, x0) {
   let sol = lm(Math.abs(q.up) > 1e-9 ? [x0[0] * 0, 0, 0, 0, 0] : x0, null);
   const natural = angleSet(side, wl(pose(sol.x).Ts), Tst).ur;
   if (Math.abs(q.up) > 1e-9) sol = lm(x0, natural + q.up);
+  // raised-arm mode: the gliding problem has several local solutions; also start from an elevated, retracted, posteriorly
+  // rotated clavicle with a neutral AC joint and keep the better one (tested against three other starts: same results)
+  if (AM && Math.abs(q.up) > 1e-9) { const t = lm([10, 20, 0, 0, 0, -15], natural + q.up); if (t.f < sol.f) sol = t; }
   const { Tc, Ts } = pose(sol.x), ang = angleSet(side, wl(Ts), Tst);
   const gaps = [...S.contacts, ...S.extra].map((p) => glide(side, app(Ts, p), ribsT));
-  return { Tc, Ts, x: sol.x, input: q, angles: ang, rest: S.rest, natural, minGap: Math.min(...gaps), contactGap: gaps.slice(0, 2), clavicle: { elev: q.elev + sol.x[0], prot: q.prot, rot: sol.x[1] },
+  return { Tc, Ts, x: sol.x, input: q, angles: ang, rest: S.rest, natural, minGap: Math.min(...gaps), contactGap: gaps.slice(0, 2), clavicle: { elev: q.elev + sol.x[0], prot: q.prot + (sol.x[5] || 0), rot: sol.x[1] },
     ac: Math.hypot(sol.x[2], sol.x[3], sol.x[4]), residual: Math.sqrt(sol.f) };
 }
 
@@ -328,7 +352,12 @@ function posedModel(rig, restComps, pose) {
   const geo = Th.cartilageGeometry(rig.ribEl, rig.ccDefs, sol);
   const clav = (pose.clavicle) || ZERO_CLAV();
   const clavT = {}, girdle = {};
-  for (const side of ["L", "R"]) girdle[side] = solveShoulder(rig, side, sol.sternum, sol.ribs, clav[side]);
+  const arms = pose.arm || ZERO_ARMS(), armIn = {}, armOut = {};
+  for (const side of ["L", "R"]) {
+    armIn[side] = Ar.solveInput(arms[side]);
+    girdle[side] = solveShoulder(rig, side, sol.sternum, sol.ribs, { ...(clav[side] || {}), arm: Ar.rhythm(armIn[side]) });
+    armOut[side] = Ar.poseArm(rig.els, side, girdle[side].Ts, sol.sternum, arms[side]);
+  }
   for (let k = nS; k < rig.els.length; k++) {
     const el = rig.els[k];
     if (el.kind === "rib") { const T = sol.ribs[el.id]; els.push({ ...el, R: T.R, o: app(T, el.o), delta: T }); comps.push(restComps[k]); }
@@ -343,13 +372,17 @@ function posedModel(rig, restComps, pose) {
       const T = el.kind === "hip" ? hipT[el.side] : el.kind === "hyoid" ? delta[el.follows] || ID()
         : el.joint === "symphysis" ? halfway(hipT.L, hipT.R, el.o) : halfway(Ssac, hipT[el.side], el.o);
       els.push({ ...el, R: mm(T.R, el.R), o: app(T, el.o), delta: T }); comps.push(restComps[k]);
+    } else if (el.kind === "arm") {
+      const a = armOut[el.side].els[el.id], Rd = mm(a.R, tr(el.R));
+      els.push({ ...el, R: a.R, o: a.o, delta: { R: Rd, t: sub(a.o, mv(Rd, el.o)) } }); comps.push(restComps[k]);
     } else if (el.kind === "cartilage") {
       const g = geo[el.id], pel = { ...el, o: g.nodes[0].p.slice(), geo: g, R: undefined, psi: 0, stretch: g.arc / el.restArc, chordRatio: g.chord / el.restLen };
       els.push(pel); comps.push(C.compile(pel));
     }
   }
   const pelvis = { whole: { tilt: rp.tilt || 0, obliquity: rp.obliquity || 0, rotation: rp.rotation || 0 }, nutation: nut, counter: ctr };
-  return { els, comps, solved: sp.solved, neutral: false, girdle, pelvis, attach: attachments(els), thorax: { theta: sol.theta, residual: sol.residual, sternum: sol.sternum, clavicles: clavT,
+  const arm = Object.fromEntries(["L", "R"].map((s) => [s, { input: armOut[s].input, q: armOut[s].q, ghAngle: armOut[s].ghAngle, elevation: armOut[s].elevation, GH: armOut[s].GH }]));
+  return { els, comps, solved: sp.solved, neutral: false, girdle, pelvis, arm, attach: attachments(els), thorax: { theta: sol.theta, residual: sol.residual, sternum: sol.sternum, clavicles: clavT,
     stretch: Object.fromEntries(rig.ccs.map((c) => [c.id, geo[c.id].arc / c.restArc])),
     chord: Object.fromEntries(rig.ccs.map((c) => [c.id, geo[c.id].chord / c.restLen])) } };
 }
@@ -367,12 +400,25 @@ function demoPoses() {
   // so the trunk above stays upright (exactly: lumbar flexion = −tilt keeps T12 level). Pelvic-joint motion stays zero.
   const pt = (id, name, t) => { const p = ZERO(); p.root.tilt = t; p.lumbar.fe = -t; return { id, name, pose: p }; };
   D.push(pt("pelvic-tilt-anterior", "Pelvic tilt forward", 10), pt("pelvic-tilt-posterior", "Pelvic tilt back", -10));
-  D.forEach((d) => { d.pose.root = { nutation: 0, counter: 0, ...d.pose.root }; });
+  // arms and hands: both sides together; controls are changes from relaxed standing (limits in Ar.limits)
+  const AL = Ar.limits(), RS = Ar.REST, arms = (o) => ({ L: { ...Ar.ZERO_ARM(), ...o }, R: { ...Ar.ZERO_ARM(), ...o } });
+  const ap = (id, name, o) => { const p = ZERO(); p.arm = arms(o); D.push({ id, name, pose: p }); };
+  const straight = { elbow: -RS.elbow, wflex: -RS.wflex, wdev: -RS.wdev, curl: -0.4 };
+  ap("arms-forward", "Arms forward", { flex: 90 - RS.shoulder.flex, rot: -RS.shoulder.ir, ...straight });
+  ap("arms-sideways", "Arms out to the sides", { abd: 90 - RS.shoulder.abd, rot: -RS.shoulder.ir, pron: 60, ...straight });
+  // overhead: the largest flexion that, with the rotation back to neutral, stays inside the shoulder envelope
+  ap("arms-overhead", "Arms overhead", { flex: Math.floor(AL.flex[1] * Math.sqrt(1 - (RS.shoulder.ir / AL.rot[0]) ** 2)), rot: -RS.shoulder.ir, ...straight });
+  ap("elbow-curl", "Elbow curl", { rot: -RS.shoulder.ir + 8, elbow: r1(AL.elbow[1]), pron: r1(AL.pron[0]), curl: 0.75, thumb: 0.4 });
+  ap("palms-up", "Palms up", { elbow: 90 - RS.elbow, rot: -RS.shoulder.ir, pron: r1(AL.pron[0]), curl: -0.3 });
+  ap("fist", "Fist", { curl: 1, thumb: 0.85 });
+  ap("open-hand", "Open hand", { curl: -1, spread: 1, thumb: -1 });
+  ap("grip", "Grip", { elbow: 90 - RS.elbow, rot: -RS.shoulder.ir, pron: 50, curl: 0.62, thumb: 0.55 });
+  D.forEach((d) => { d.pose.root = { nutation: 0, counter: 0, ...d.pose.root }; if (!d.pose.arm) d.pose.arm = ZERO_ARMS(); });
   return D;
 }
 // scale every angle of a pose (nested clavicle sides included)
 const scalePose = (p, f) => JSON.parse(JSON.stringify(p), (k, v) => (typeof v === "number" ? v * f : v));
-const API = { demoPoses, scalePose, attachments, pelvisLimits, halfway, buildSkeleton, makeRig, posedModel, solveRibcage, solveShoulder, clavLimits, clavSolve, clavR, clavRaw, ZERO, ZERO_CLAV, isZero, clavZero, kabsch };
+const API = { ZERO_ARMS, armsZero, armLimits: Ar.limits, demoPoses, scalePose, attachments, pelvisLimits, halfway, buildSkeleton, makeRig, posedModel, solveRibcage, solveShoulder, clavLimits, clavSolve, clavR, clavRaw, ZERO, ZERO_CLAV, isZero, clavZero, kabsch };
 if (NODE) module.exports = API;
 else root.ThoraxRig = API;
 })(typeof self !== "undefined" ? self : this);

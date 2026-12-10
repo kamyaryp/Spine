@@ -71,4 +71,17 @@ out.pelvis = {
   attachmentFrames: Object.fromEntries(Object.entries(SRig.attachRest).map(([k, v]) => [k, fr(v)])),
   demos: TR.demoPoses().filter((d) => d.id.startsWith("pelvic")),
 };
+// arms and hands: rigid chains hanging from the scapulae (left built in its construction frame; right = mirror)
+const Ar = require("../src/arm-core.js"), segOf = (b) => ({ carpus: "CARPUS", humerus: "HUMERUS", ulna: "ULNA", radius: "RADIUS" }[b.seg] || b.seg);
+out.arm = {
+  about: "Upper limbs: humerus, ulna, radius, 8 carpals, 5 metacarpals, 14 phalanges and 2 thumb sesamoids per side. Element frame = world-aligned at rest, origin = the joint centre the bone turns about; the right side mirrors the left (x → −x).",
+  hierarchy: { humerus: "child of the scapula at the GH centre; orientation humerothoracic (follows the sternum), the head stays on the glenoid",
+    ulna: "elbow flexion about the trochlear axis", radius: "pronation about the radial head – ulnar head axis (anatomical position = 90° supination)",
+    carpus: "one segment: wrist flexion and deviation about the head of the capitate", digits: "MCP abduction and flexion, PIP, DIP; ring and little CMC flexion; thumb CMC (flexion, abduction, rotation), MCP, IP",
+    rhythm: "humeral elevation adds scapular upward rotation (0.29 per degree, up to 85 % of ST.withArm) and clavicle elevation and retraction; with the arm raised the girdle solver also solves clavicle retraction within the full referenced sternoclavicular ranges (thorax-rig ARM_GIRDLE)" },
+  controls: { perSide: Object.keys(Ar.ZERO_ARM()), limitsDeg: Ar.limits(), restDeg: Ar.REST, handShapes: Ar.lim, note: "controls are changes from relaxed standing; curl, spread and thumb run −1 … 1 between hand shapes" },
+  rom: Ar.ROM, construction: { key: Object.fromEntries(Object.entries(Ar.KEY).map(([k, v]) => [k, v.map(r3)])), arm: Ar.ARM },
+  elements: sk.arm.els.map((e) => ({ id: e.id, name: e.name, region: e.region, side: e.side, segment: segOf(Ar.BONE[e.bone]), restOrigin: r1v(e.o), restRotation: e.R.map((row) => row.map(r3)) })),
+  demos: TR.demoPoses().filter((d) => d.pose.arm && !Ar.armZero(d.pose.arm.L)),
+};
 const f = process.argv[2] || "spine-rig.json"; fs.writeFileSync(f, JSON.stringify(out, null, 1)); console.log("wrote", f, elements.length, "spine elements,", segments.length, "segments,", out.thorax.elements.length, "thorax elements");

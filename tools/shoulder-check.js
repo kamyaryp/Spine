@@ -41,7 +41,7 @@ function measure(m) {
     const g = m.girdle ? m.girdle[s] : null;
     out[s] = { ribGap: rib, ribAt, otherGap: other, otherAt, acGap: ac, clavicleBody: clavBody, angles: g ? g.angles : rig.shoulder[s].rest,
       contact: g ? g.contactGap : rig.shoulder[s].g0, contactRest: rig.shoulder[s].g0, ac: g ? g.ac : 0, clav: g ? g.clavicle : { elev: 0, prot: 0, rot: 0 },
-      up: g ? { asked: g.input.up, reached: g.angles.ur - g.natural } : { asked: 0, reached: 0 }, residual: g ? g.residual : 0 };
+      up: g ? { asked: g.input.up, reached: g.angles.ur - g.natural } : { asked: 0, reached: 0 }, residual: g ? g.residual : 0, armUp: !!(g && g.input && g.input.arm && g.input.arm.elevation > 0) };
   }
   return out;
 }
@@ -109,8 +109,13 @@ const cw = all.find((a) => Math.max(Math.abs(a.contact[0] - a.contactRest[0]), M
 pass(cmax < 2.5, `medial border keeps gliding on the rib cage (trigonum spinae and inferior angle within ${cmax.toFixed(1)} mm of their rest distance; worst ${cw.id} ${cw.s})`);
 const acr = Math.max(...all.map((a) => a.ac));
 pass(acr <= ROM.ST.acRange + 0.5, `AC joint rotation within ${ROM.ST.acRange}° (max ${acr.toFixed(1)}°)`);
-const cr = Math.max(...all.map((a) => Math.abs(a.clav.rot))), ce = all.map((a) => a.clav.elev);
-pass(cr <= lim.rot[1] + 0.5 && Math.max(...ce) <= lim.elev[1] + 0.5 && Math.min(...ce) >= lim.elev[0] - 0.5, `clavicle stays within its sternoclavicular limits (axial rotation ≤ ${cr.toFixed(1)}°, elevation ${Math.min(...ce).toFixed(1)} … ${Math.max(...ce).toFixed(1)}°)`);
+// girdle-only poses: 85 % ranges; raised-arm poses may use the full referenced retraction and posterior rotation (thorax-rig ARM_GIRDLE)
+const gOnly = all.filter((a) => !a.armUp), withArm = all.filter((a) => a.armUp);
+const cr = Math.max(...gOnly.map((a) => Math.abs(a.clav.rot))), ce = all.map((a) => a.clav.elev), cp = gOnly.map((a) => a.clav.prot);
+const crA = withArm.length ? Math.max(...withArm.map((a) => Math.abs(a.clav.rot))) : 0, cpA = withArm.length ? Math.min(...withArm.map((a) => a.clav.prot)) : 0;
+pass(cr <= lim.rot[1] + 0.5 && Math.max(...ce) <= lim.elev[1] + 0.5 && Math.min(...ce) >= lim.elev[0] - 0.5 && Math.min(...cp) >= lim.prot[0] - 0.5 && Math.max(...cp) <= lim.prot[1] + 0.5
+  && crA <= ROM.SC.posteriorRotation + 0.5 && cpA >= -ROM.SC.retraction - 0.5,
+  `clavicle stays within its sternoclavicular limits (girdle controls: axial rotation ≤ ${cr.toFixed(1)}°, protraction ${Math.min(...cp).toFixed(1)} … ${Math.max(...cp).toFixed(1)}°; with the arm raised: axial rotation ≤ ${crA.toFixed(1)}° of ${ROM.SC.posteriorRotation}°, retraction ${(-cpA).toFixed(1)}° of ${ROM.SC.retraction}°; elevation ${Math.min(...ce).toFixed(1)} … ${Math.max(...ce).toFixed(1)}°)`);
 pass(z.els === rig.els && epsDev < 1e-3, `reset restores the approved neutral skeleton exactly (a 1e-6° input moves no girdle bone more than ${epsDev.toExponential(1)} mm)`);
 const shrug = rows.find((r) => r.id === "shrug").m.L, up = rows.find((r) => r.id === "upward-rotation").m.L, reach = rows.find((r) => r.id === "reach-forward").m.L, back = rows.find((r) => r.id === "shoulders-back").m.L;
 const rest0 = rig.shoulder.L.rest;

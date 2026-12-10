@@ -63,9 +63,9 @@ h1 { font-family: var(--f-display); font-size: 19px; font-weight: 600; margin: 0
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .seg button:disabled { opacity: 0.4; cursor: default; background: transparent; color: var(--muted); font-weight: 400; }
 .seg.small button { min-height: 30px; padding: 0 9px; font-size: 12px; }
-#region { display: grid; grid-template-columns: repeat(3, 1fr); }
-#region button:nth-child(4) { border-left: 0; }
-#region button:nth-child(n+4) { border-top: 1px solid var(--line2); }
+#region { display: grid; grid-template-columns: repeat(4, 1fr); }
+#region button:nth-child(5) { border-left: 0; }
+#region button:nth-child(n+5) { border-top: 1px solid var(--line2); }
 #region button { padding: 0 4px; }
 .orient { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .orient svg { flex: none; }
@@ -216,6 +216,7 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <label class="check" for="layer-clavicles"><input type="checkbox" id="layer-clavicles"> Shoulder girdle (clavicles, scapulae)</label>
           <label class="check" for="layer-pelvis"><input type="checkbox" id="layer-pelvis"> Pelvis (hip bones, sacroiliac joints, symphysis)</label>
           <label class="check" for="layer-hyoid"><input type="checkbox" id="layer-hyoid"> Hyoid</label>
+          <label class="check" for="layer-arms"><input type="checkbox" id="layer-arms"> Arms and hands</label>
           <label class="check" for="labels"><input type="checkbox" id="labels"> Anatomical labels</label>
           <label class="check" for="guides"><input type="checkbox" id="guides"> Centre guides</label>
           <div class="sub">Diagnostic colouring</div>
@@ -265,6 +266,8 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <dl class="kv" id="girdle"></dl>
           <div class="sub">Pelvis</div>
           <dl class="kv" id="pelvis-info"></dl>
+          <div class="sub">Arms (left / right)</div>
+          <dl class="kv" id="arm-info"></dl>
           <details class="inner adv"><summary>Segment angles</summary><div><div id="seg-table"></div></div></details>
           <div class="sub">How movement works</div>
           <ul class="notes">
@@ -276,7 +279,11 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
             <li>The pelvis is the root: tilt, hip hike and turn move both hip bones and the sacrum together about the hip axis, once; the spine's own angles ride on top.</li>
             <li>Pelvic joints move only a little and separately from the whole pelvis: the sacrum may nod ±2° against both hip bones (sacroiliac nutation) and the hip bones may counter-rotate ±0.5° each, shearing the symphysis by up to ≈ 1.5 mm.</li>
             <li>The hyoid has no bony joint; until the head and neck soft tissue exist it follows C3.</li>
-            <li>Attachment frames wait at both acetabula (femurs), both glenoids (humeri) and the atlas (skull); none of those bones is built.</li>
+            <li>Arms hang from the scapulae: the humeral head turns in the glenoid, so the arm follows every girdle and trunk movement. Arm controls are humerothoracic (relative to the chest) and are changes from relaxed standing; flexion and abduction share one envelope with rotation.</li>
+            <li>Raising the arm turns the shoulder blade up (scapulohumeral rhythm, ≈ 1 : 2.4): the collarbone moves back and turns on its long axis while the shoulder blade glides on the ribs. It reaches ≈ 22–24° instead of 45–50° in vivo, so the glenohumeral joint takes the rest and raising the arm sideways stops at 110°.</li>
+            <li>Elbow, forearm, wrist and finger joints turn about the centres of their joint surfaces; the radius turns about the radial head – ulnar head axis. The wrist moves as one unit about the head of the capitate.</li>
+            <li>Fingers and thumb follow three hand shapes (resting, open, closed) with every joint inside its referenced range; the ring and little metacarpals cup the palm in a fist.</li>
+            <li>Attachment frames wait at both acetabula (femurs) and the atlas (skull); a grip frame on each hand is ready for bars and dumbbells.</li>
           </ul>
           <div class="sub">Model</div>
           <dl class="kv" id="model-info"></dl>
@@ -305,6 +312,9 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
 </script>
 <script id="pelvis-src">
 /*PELVIS*/
+</script>
+<script id="arm-src">
+/*ARM*/
 </script>
 <script id="thorax-rig-src">
 /*THORAXRIG*/

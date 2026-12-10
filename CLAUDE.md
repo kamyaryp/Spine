@@ -21,7 +21,7 @@ No dependencies: plain Node (v24 tested). Playwright is optional, for screenshot
 ## Fixed conventions
 
 - Units: millimetres. x = subject's left, y = up (floor = 0), z = anterior.
-- Frame: 1040 × 1040 px at 1 mm/px, pivot (0, 1302, −25). Same scale in every view.
+- Frame: 2000 × 2400 px at 1 mm/px, pivot (0, 1150, −25) (full figure: floor to overhead reach, arms out). Same scale in every view. Until the arm stage it was 1040 × 1040 px, pivot (0, 1302, −25); old renders are pixel-identical inside the larger frame.
 - Views: Front, ¾, Side, Back, ¾ back (with a Right / Left switch). Transparent backgrounds, crisp pixels.
 
 ## Pixel style
@@ -39,8 +39,9 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 - **Delivered, awaiting review:**
   - Scapulae (`src/shoulder-core.js`).
   - Pelvis stage (`src/pelvis-core.js`): both hip bones, sacroiliac joints, pubic symphysis, hyoid.
-  - In `src/thorax-rig.js`: pelvis root and pelvic-joint rig, pelvic tilt demos, attachment frames for future femurs (`HIP_L` / `HIP_R`), humeri (`SHOULDER_L` / `SHOULDER_R`) and skull (`HEAD`).
-- **Not started:** skull and face, upper limbs, lower limbs, body surface, clothing.
+  - In `src/thorax-rig.js`: pelvis root and pelvic-joint rig, pelvic tilt demos, attachment frames for future femurs (`HIP_L` / `HIP_R`) and skull (`HEAD`).
+  - Upper limbs (`src/arm-core.js`, 32 bones per side), the arm and hand rig and demos in `src/thorax-rig.js`, Arms / Hands controls in the lab, grip frames `HAND_L` / `HAND_R`, and the full-figure frame.
+- **Not started:** skull and face, lower limbs, body surface, clothing.
 
 ### Open review points
 
@@ -49,6 +50,10 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 - Sacroiliac contact is ≈ 11 cm² per side, limited by the approved sacrum.
 - The SI rotation axis is fixed.
 - The hyoid follows C3 until a neck and jaw exist.
+- Raised-arm girdle mode (`ARM_GIRDLE` in `src/thorax-rig.js`, approved): with the arm raised the clavicle retraction is solved and may use the full referenced retraction and posterior rotation. The scapula still turns up only ≈ 22–24° (in vivo 45–50°); more would lift the medial border off the ribs.
+- Abduction is capped at 110° (`ARM.abductionCap`): beyond it the greater tubercle meets the acromion. External-rotation coupling was tested and did not help.
+- Root cause, unresolved: placing the scapula at the standing-CT rest angles (IR ≈ 29°, Yoshida 2022) on the approved clavicle puts its medial border 35–46 mm off the ribs. Clavicle retraction alone can't fix it (tested 0–35°). Needs 3D landmark reference data before changing the clavicle, scapula or rib cage.
+- Wrist is one joint about the capitate head; thumb CMC is a ball joint; fingertip height with the hand open is 39.7 % of stature (reference 37.7 %).
 
 ## Commands
 
@@ -58,10 +63,11 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 | `node tools/thorax-check.js` | rib cage, cartilages, sternum, clavicles (17 checks) |
 | `node tools/shoulder-check.js` | scapulae and shoulder girdle (12 checks) |
 | `node tools/pelvis-check.js` | hip bones, SI joints, symphysis, hyoid, pelvic rig (30 checks) |
+| `node tools/arm-check.js` | arms and hands: proportions, joint spaces, intersections, limits, rhythm, reset (17 checks, ≈ 1–2 min) |
 | `node tools/validate.js out` | spine validation (34 checks); report goes to `out/validation.md` |
 | `node tools/rig-report.js out/rig --report` | spinal limits, demonstrations, neutral restoration |
 
-All five checks must pass. Note: `validate.js` without a directory argument writes `validation.md` into the repo root; always pass `out`.
+All six checks must pass. Note: `validate.js` without a directory argument writes `validation.md` into the repo root; always pass `out`.
 
 ## Code map
 
@@ -73,7 +79,8 @@ All five checks must pass. Note: `validate.js` without a directory argument writ
 | `src/thorax-core.js` | ribs, costal cartilages, sternum, clavicles |
 | `src/shoulder-core.js` | scapulae |
 | `src/pelvis-core.js` | hip bones, SI joints, pubic symphysis, hyoid |
-| `src/thorax-rig.js` | full skeleton rig: rib cage, shoulder girdle, pelvis root and joints, attachment frames, demos |
+| `src/arm-core.js` | humerus, radius, ulna, carpals, metacarpals, phalanges, sesamoids; arm and hand kinematics |
+| `src/thorax-rig.js` | full skeleton rig: rib cage, shoulder girdle, pelvis root and joints, arms, attachment frames, demos |
 | `src/spine-render.js` | ray caster and pixel-art pass |
 | `src/measure.js` | landmark measurements |
 | `app/shell.html`, `app/app.js` | the lab page and interface |

@@ -3,7 +3,7 @@
 // Every view is the same anatomy model (spine-core + thorax-core) through the same pixel-art renderer (spine-render).
 (() => {
 const $ = (id) => document.getElementById(id);
-const C = window.SpineCore, R = window.SpineRender, TR = window.ThoraxRig, SR = window.SpineRig, ROM = window.SpineROM, PV = window.PelvisCore;
+const C = window.SpineCore, R = window.SpineRender, TR = window.ThoraxRig, SR = window.SpineRig, ROM = window.SpineROM, PV = window.PelvisCore, AR = window.ArmCore;
 
 // ---------- constants ----------
 const TABS = [
@@ -30,18 +30,24 @@ const PART_COLORS = { 1: "#d9a441", 2: "#5aa6c9", 3: "#8b7fd1", 4: "#5fb38a", 5:
   31: "#7c9cd9", 32: "#5fb38a", 33: "#d9a441", 34: "#e0605a", 35: "#c98b5a", 36: "#a87fc9", 37: "#59b7c9", 38: "#6fcf9a", 39: "#e89a4f", 40: "#c9c25a", 41: "#d9708a", 42: "#8b7fd1",
   43: "#e0605a", 44: "#e89a4f", 45: "#5aa6c9", 46: "#7c9cd9", 47: "#5fb38a", 48: "#c98b5a", 49: "#d9a441", 50: "#c9c25a", 51: "#8b7fd1", 52: "#59b7c9",
   53: "#d9708a", 54: "#6fcf9a", 55: "#a87fc9", 56: "#b59a72", 57: "#e3b98f", 58: "#c7a5c9", 59: "#cfd8d4", 60: "#a7b2b0", 61: "#d9a441", 62: "#5aa6c9", 63: "#e0605a" };
+// arm and hand parts (64–100): the same distinct hues in turn, so neighbouring parts differ
+{ const H = ["#d9a441", "#5aa6c9", "#8b7fd1", "#5fb38a", "#d9708a", "#c98b5a", "#7c9cd9", "#e0605a", "#59b7c9", "#a87fc9", "#c9c25a", "#6fcf9a", "#e89a4f"];
+  for (let k = 64; k <= 100; k++) PART_COLORS[k] = H[(k - 64) % H.length]; }
 const REGION_COLORS = { cervical: "#d9a441", thoracic: "#5aa6c9", lumbar: "#8b7fd1", sacral: "#5fb38a", coccygeal: "#d9708a", disc: "#a7b2b0",
-  ribcage: "#e3b98f", cartilage: "#cfd8d4", sternum: "#e0605a", clavicle: "#6fcf9a", scapula: "#c9c25a", pelvis: "#d98a5f", joint: "#b9c4c0", hyoid: "#a87fc9" };
-const REGION_NAMES = { cervical: "Cervical", thoracic: "Thoracic", lumbar: "Lumbar", sacral: "Sacral", coccygeal: "Coccygeal", disc: "Discs", ribcage: "Ribs", cartilage: "Costal cartilage", sternum: "Sternum", clavicle: "Clavicles", scapula: "Scapulae", pelvis: "Hip bones", joint: "Pelvic joints", hyoid: "Hyoid" };
+  ribcage: "#e3b98f", cartilage: "#cfd8d4", sternum: "#e0605a", clavicle: "#6fcf9a", scapula: "#c9c25a", pelvis: "#d98a5f", joint: "#b9c4c0", hyoid: "#a87fc9",
+  humerus: "#7c9cd9", forearm: "#59b7c9", carpus: "#e89a4f", hand: "#d9708a", fingers: "#5fb38a" };
+const REGION_NAMES = { cervical: "Cervical", thoracic: "Thoracic", lumbar: "Lumbar", sacral: "Sacral", coccygeal: "Coccygeal", disc: "Discs", ribcage: "Ribs", cartilage: "Costal cartilage", sternum: "Sternum", clavicle: "Clavicles", scapula: "Scapulae", pelvis: "Hip bones", joint: "Pelvic joints", hyoid: "Hyoid", humerus: "Humeri", forearm: "Radius and ulna", carpus: "Carpal bones", hand: "Metacarpals", fingers: "Phalanges and sesamoids" };
 const DEMO_NAMES = { neutral: "Neutral", flexion: "Bend forward", extension: "Bend back", "bend-left": "Side bend left", "bend-right": "Side bend right",
   "rotate-left": "Twist left", "rotate-right": "Twist right", combined: "Combined", shrug: "Shrug", "shoulders-back": "Shoulder blades back",
   "reach-forward": "Reach forward", "upward-rotation": "Upward rotation",
-  "pelvic-tilt-anterior": "Pelvic tilt forward", "pelvic-tilt-posterior": "Pelvic tilt back" };
-const REGIONS = [["cervical", "Neck"], ["thoracic", "Upper back"], ["lumbar", "Lower back"], ["clavicle", "Shoulders"], ["pelvis", "Pelvis"]];
+  "pelvic-tilt-anterior": "Pelvic tilt forward", "pelvic-tilt-posterior": "Pelvic tilt back",
+  "arms-forward": "Arms forward", "arms-sideways": "Arms to the sides", "arms-overhead": "Arms overhead", "elbow-curl": "Elbow curl", "palms-up": "Palms up",
+  fist: "Fist", "open-hand": "Open hand", grip: "Grip" };
+const REGIONS = [["cervical", "Neck"], ["thoracic", "Upper back"], ["lumbar", "Lower back"], ["clavicle", "Shoulders"], ["pelvis", "Pelvis"], ["arm", "Arms"], ["hand", "Hands"]];
 const LOOK = { lightDir: 136, lightFront: 32, ambient: 0.16, aoStr: 1, exposure: 1, outline: true, lines: true, gap: 3, rim: true, clusters: true, mm: 1, bg: "neutral",
   bone6: PRESETS["Study bone (approved)"], disc6: R.PALETTES.disc, preset: "Study bone (approved)" };
 const DEFAULTS = { tab: "skeleton", view: "front", side: "R", zoom: "fit", labels: false, guides: false, colorby: "none",
-  layers: { spine: true, ribcage: true, clavicles: true, pelvis: true, hyoid: true }, region: "thoracic", clavLink: true };
+  layers: { spine: true, ribcage: true, clavicles: true, pelvis: true, hyoid: true, arms: true }, region: "thoracic", clavLink: true, armLink: true };
 const KEY = "pixel-character-lab-v2";
 const clone = (o) => JSON.parse(JSON.stringify(o));
 let S = load();
@@ -57,8 +63,9 @@ const sk = TR.buildSkeleton();
 const full = { els: sk.els, comps: sk.els.map(C.compile) };
 const rig = TR.makeRig(sk);
 const layerOf = (el) => (["rib", "cartilage", "sternum"].includes(el.kind) ? "ribcage" : el.kind === "clavicle" || el.kind === "scapula" ? "clavicles"
-  : el.kind === "hip" || el.kind === "joint" ? "pelvis" : el.kind === "hyoid" ? "hyoid" : "spine");
-const normPose = (p) => { const z = TR.ZERO(); p = p || {}; for (const k of [...ROM.REGIONS, "root"]) z[k] = { ...z[k], ...(p[k] || {}) }; for (const s of ["L", "R"]) { const c = (p.clavicle || {})[s] || {}; for (const k of ["elev", "prot", "up"]) z.clavicle[s][k] = +c[k] || 0; } return z; };
+  : el.kind === "hip" || el.kind === "joint" ? "pelvis" : el.kind === "hyoid" ? "hyoid" : el.kind === "arm" ? "arms" : "spine");
+const normPose = (p) => { const z = TR.ZERO(); p = p || {}; for (const k of [...ROM.REGIONS, "root"]) z[k] = { ...z[k], ...(p[k] || {}) }; for (const s of ["L", "R"]) { const c = (p.clavicle || {})[s] || {}; for (const k of ["elev", "prot", "up"]) z.clavicle[s][k] = +c[k] || 0;
+  const a = (p.arm || {})[s] || {}; for (const k of Object.keys(z.arm[s])) z.arm[s][k] = +a[k] || 0; } return z; };
 const poseKey = (p) => JSON.stringify(normPose(p));
 S.pose = normPose(S.pose);
 delete S.sacrumFixed;                                    // older saved state: the pelvis is now a region of its own
@@ -67,14 +74,14 @@ function posed(pose) {
   const k = poseKey(pose); if (posedCache.has(k)) return posedCache.get(k);
   const m = TR.posedModel(rig, full.comps, normPose(pose)); posedCache.set(k, m); if (posedCache.size > 24) posedCache.delete(posedCache.keys().next().value); return m;
 }
-const modelFor = (pose) => ({ ...posed(pose), frameMM: R.FRAME.W * R.FRAME.mm, pivot: R.FRAME.pivot });
+const modelFor = (pose) => ({ ...posed(pose), frameMM: [R.FRAME.W * R.FRAME.mm, R.FRAME.H * R.FRAME.mm], pivot: R.FRAME.pivot });
 let model = modelFor(S.pose);
 const VIEW = (id) => R.VIEWS.find((v) => v.id === id);
-const viewSpec = (m, id, mm) => { const W = Math.round(m.frameMM / mm); return { yaw: VIEW(id).yaw, pitch: 0, mm, W, H: W, pivot: m.pivot, ss: 3 }; };
+const viewSpec = (m, id, mm) => ({ yaw: VIEW(id).yaw, pitch: 0, mm, W: Math.round(m.frameMM[0] / mm), H: Math.round(m.frameMM[1] / mm), pivot: m.pivot, ss: 3 });
 const visible = () => full.els.map((e, k) => (S.layers[layerOf(e)] ? k : -1)).filter((k) => k >= 0);
 
 // ---------- workers ----------
-const SRC = ["core-src", "rom-src", "rig-src", "thorax-src", "shoulder-src", "pelvis-src", "thorax-rig-src", "render-src"].map((id) => $(id).textContent).join("\n") + `
+const SRC = ["core-src", "rom-src", "rig-src", "thorax-src", "shoulder-src", "pelvis-src", "arm-src", "thorax-rig-src", "render-src"].map((id) => $(id).textContent).join("\n") + `
   let SK = null, FULL = null, RIGW = null;
   function full() { if (!FULL) { SK = ThoraxRig.buildSkeleton(); FULL = { els: SK.els, comps: SK.els.map(SpineCore.compile) }; RIGW = ThoraxRig.makeRig(SK); } return FULL; }
   // per-element cache for the pelvic bones: they do not move in spinal or shoulder poses, so they are not cast again
@@ -153,7 +160,7 @@ const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 1, 2, 3, 4, 6, 8];
 function fitZoom() {
   const vp = $("viewport"), cs = getComputedStyle(vp);
   const aw = vp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ah = vp.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  const W = st ? st.W : Math.round(R.FRAME.W / S.mm), s = Math.min(aw / W, ah / W);
+  const W = st ? st.W : Math.round(R.FRAME.W / S.mm), H = st ? st.H : Math.round(R.FRAME.H / S.mm), s = Math.min(aw / W, ah / H);
   if (!(s > 0)) return 1;
   return s >= 1 ? Math.floor(s) : s;           // integer above 1× keeps pixels crisp; below 1× the exact fit
 }
@@ -348,6 +355,35 @@ function buildRegion() {
     n2.textContent = `Real sacroiliac and symphysis motion is tiny: ±${L.nutation}° nutation, ±${L.counter}° per hip bone (in vivo RSA studies).`;
     ab.appendChild(n2);
     const env = document.createElement("p"); env.className = "hint"; env.id = "env-note"; box.appendChild(env);
+  } else if (S.region === "arm" || S.region === "hand") {
+    const ck = document.createElement("label"); ck.className = "check"; ck.htmlFor = "arm-link";
+    ck.innerHTML = `<input type="checkbox" id="arm-link"> Move both ${S.region === "arm" ? "arms" : "hands"} together`; box.appendChild(ck);
+    const inp = ck.querySelector("input"); inp.checked = S.armLink;
+    inp.addEventListener("change", () => { S.armLink = inp.checked; if (S.armLink) { S.pose.arm.R = { ...S.pose.arm.L }; onPose(); } save(); buildRegion(); });
+    const L = AR.limits(), pct = (v, neg, pos) => (Math.abs(v) < 0.005 ? "rest" : `${Math.round(Math.abs(v) * 100)} % ${v > 0 ? pos : neg}`);
+    const AXES = S.region === "arm" ? [
+      ["flex", "Raise forward / back", ["back", "forward"], (v) => deg(v, "back", "forward", 0)],
+      ["abd", "Raise sideways", ["in", "out"], (v) => deg(v, "in", "out", 0)],
+      ["rot", "Turn the upper arm", ["out", "in"], (v) => deg(v, "outward", "inward", 0)],
+      ["elbow", "Bend the elbow", ["straight", "bent"], (v) => deg(v, "straighter", "more bent", 0)],
+      ["pron", "Turn the forearm", ["palm forward", "palm back"], (v) => deg(v, "palm forward", "palm back", 0)]] : [
+      ["wflex", "Bend the wrist", ["back", "palm side"], (v) => deg(v, "back", "palm side", 0)],
+      ["wdev", "Tilt the wrist", ["thumb side", "little-finger side"], (v) => deg(v, "thumb side", "little-finger side", 0)],
+      ["curl", "Fingers", ["open", "fist"], (v) => pct(v, "open", "to a fist")],
+      ["spread", "Spread the fingers", ["together", "apart"], (v) => pct(v, "together", "apart")],
+      ["thumb", "Thumb", ["out", "across the palm"], (v) => pct(v, "out", "across the palm")]];
+    for (const side of S.armLink ? ["L"] : ["L", "R"]) {
+      if (!S.armLink) { const h = document.createElement("div"); h.className = "sub"; h.textContent = side === "L" ? (S.region === "arm" ? "Left arm" : "Left hand") : (S.region === "arm" ? "Right arm" : "Right hand"); box.appendChild(h); }
+      for (const [ax, label, ends, fmt] of AXES) {
+        const unit = ["curl", "spread", "thumb"].includes(ax);
+        regionSliders.push(slider(box, { id: `a-${side}-${ax}`, label, min: L[ax][0].toFixed(unit ? 2 : 1), max: L[ax][1].toFixed(unit ? 2 : 1), step: unit ? 0.02 : 0.5, ends,
+          get: () => S.pose.arm[side][ax], set: (v) => { S.pose.arm[side][ax] = v; if (S.armLink) S.pose.arm.R[ax] = v; onPose(); }, fmt }));
+      }
+    }
+    const hint = document.createElement("p"); hint.className = "hint";
+    hint.textContent = S.region === "arm" ? "Changes from relaxed standing. Raising the arm also turns the shoulder blade up (scapulohumeral rhythm)." : "Changes from relaxed standing: wrist in degrees; fingers and thumb blend between resting, open and closed hand shapes.";
+    box.appendChild(hint);
+    const env = document.createElement("p"); env.className = "hint"; env.id = "env-note"; box.appendChild(env);
   } else if (S.region !== "clavicle") {
     const r = S.region, l = SR.regionLimits(r);
     regionSliders.push(slider(box, { id: "p-fe", label: "Bend forward / back", min: (-l.ext).toFixed(1), max: l.flex.toFixed(1), ends: ["back", "forward"],
@@ -391,6 +427,8 @@ function syncPose() {
   if (env) {
     if (S.region === "pelvis") { const r = S.pose.root, L = TR.pelvisLimits(), e = Math.max(Math.abs(r.tilt) / L.tilt, Math.abs(r.obliquity) / L.obliquity, Math.abs(r.rotation) / L.rotation);
       env.textContent = e ? `Using ${Math.round(e * 100)} % of the pelvis range on the busiest axis.` : ""; }
+    else if (S.region === "arm" || S.region === "hand") { const k = S.region === "arm" ? "shoulder" : "wrist", e = Math.max(...["L", "R"].map((sd) => AR.solveInput(S.pose.arm[sd]).envelope[k]));
+      env.textContent = e ? `Using ${Math.round(Math.min(1, e) * 100)} % of the ${k}'s combined range${e > 1 ? " (scaled back to stay in range)" : ""}.` : ""; }
     else if (S.region === "clavicle") { const q = TR.clavSolve(S.pose.clavicle.L), q2 = TR.clavSolve(S.pose.clavicle.R), e = Math.max(q.envelope, q2.envelope);
       env.textContent = e ? `Using ${Math.round(Math.min(1, e) * 100)} % of the shoulders' combined range${q.scaled || q2.scaled ? " (scaled back to stay in range)" : ""}.` : ""; }
     else { const r = SR.solve(S.pose).regions[S.region]; env.textContent = r.envelope ? `Using ${Math.round(Math.min(1, r.envelope) * 100)} % of this region's combined range${r.scaled ? " (scaled back to stay in range)" : ""}.` : ""; }
@@ -432,11 +470,11 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------- visibility ----------
-for (const k of ["spine", "ribcage", "clavicles", "pelvis", "hyoid"]) $(`layer-${k}`).addEventListener("change", (e) => { S.layers[k] = e.target.checked; hoverObj = 0; render(); });
+for (const k of ["spine", "ribcage", "clavicles", "pelvis", "hyoid", "arms"]) $(`layer-${k}`).addEventListener("change", (e) => { S.layers[k] = e.target.checked; hoverObj = 0; render(); });
 for (const k of ["labels", "guides"]) $(k).addEventListener("change", (e) => { S[k] = e.target.checked; save(); syncExportNote(); draw(); });
 seg("colorby", [["none", "Off"], ["part", "Anatomy"], ["region", "Region"]], () => S.colorby, (v) => { S.colorby = v; save(); syncVis(); draw(); });
 function syncVis() {
-  for (const k of ["spine", "ribcage", "clavicles", "pelvis", "hyoid"]) $(`layer-${k}`).checked = S.layers[k];
+  for (const k of ["spine", "ribcage", "clavicles", "pelvis", "hyoid", "arms"]) $(`layer-${k}`).checked = S.layers[k];
   $("labels").checked = S.labels; $("guides").checked = S.guides; $("colorby")._sync();
   const lg = $("legend");
   if (S.colorby === "none") lg.hidden = true;
@@ -493,7 +531,8 @@ function syncLook() {
 function updateTech() {
   const sol = SR.solve(S.pose), pc = (e) => (e ? `${Math.round(Math.min(1, e) * 100)} %${e > 1 ? " (scaled)" : ""}` : "0 %");
   const q = ["L", "R"].map((s) => TR.clavSolve(S.pose.clavicle[s]));
-  $("envelopes").innerHTML = [["Neck", sol.regions.cervical.envelope], ["Upper back", sol.regions.thoracic.envelope], ["Lower back", sol.regions.lumbar.envelope], ["Shoulder left", q[0].envelope], ["Shoulder right", q[1].envelope]]
+  $("envelopes").innerHTML = [["Neck", sol.regions.cervical.envelope], ["Upper back", sol.regions.thoracic.envelope], ["Lower back", sol.regions.lumbar.envelope], ["Shoulder left", q[0].envelope], ["Shoulder right", q[1].envelope],
+    ...["L", "R"].flatMap((sd) => { const v = AR.solveInput(S.pose.arm[sd]); return [[`Arm ${sd === "L" ? "left" : "right"}`, v.envelope.shoulder], [`Wrist ${sd === "L" ? "left" : "right"}`, v.envelope.wrist]]; })]
     .map(([n, e]) => `<dt>${n}</dt><dd>${pc(e)}</dd>`).join("");
   const th = model.thorax;
   if (!th) $("ribcage").innerHTML = `<dt>State</dt><dd>at rest</dd>`;
@@ -516,6 +555,11 @@ function updateTech() {
     <dt>Sacroiliac joint space</dt><dd>${PV.PELVIS.siGap.toFixed(1)} mm</dd><dt>Interpubic gap</dt><dd>${(2 * PV.PELVIS.symphysisX).toFixed(1)} mm</dd>
     <dt>Hip joint centres (future femurs)</dt><dd>${Math.hypot(...at.HIP_L.o.map((v, i) => v - at.HIP_R.o[i])).toFixed(0)} mm apart · socket Ø ${(2 * PV.PELVIS.socketR).toFixed(0)} mm</dd>
     <dt>Acetabulum inclination · anteversion</dt><dd>${PV.PELVIS.inclination}° · ${PV.PELVIS.anteversion}°</dd>`;
+  const am = model.arm, f0 = (v) => v.toFixed(0) + "°", RS = AR.REST;
+  $("arm-info").innerHTML = am ? [["Arm raised from vertical", (a) => f0(a.elevation)], ["Glenohumeral share (humerus on scapula)", (a) => f0(a.ghAngle)],
+    ["Elbow flexion", (a) => f0(a.q.elbow)], ["Forearm (0 = thumb forward, + pronation)", (a) => f0(a.q.pron)], ["Wrist flexion · ulnar deviation", (a) => `${f0(a.q.wflex)} · ${f0(a.q.wdev)}`],
+    ["MCP · PIP · DIP, middle finger", (a) => [a.q.f[3].mcp, a.q.f[3].pip, a.q.f[3].dip].map(f0).join(" · ")]].map(([n, fn]) => `<dt>${n}</dt><dd>${fn(am.L)} / ${fn(am.R)}</dd>`).join("")
+    : `<dt>State</dt><dd>relaxed standing: elbow ${RS.elbow}°, forearm mid-position, wrist ${RS.wflex}° flexed, fingers in the resting cascade</dd>`;
   const rows = ROM.SEGMENTS.map((s) => { const a = sol.segments[s.id], c = Math.max(Math.abs(a.fe) / (a.fe >= 0 ? s.cap.flex : s.cap.ext), Math.abs(a.lb) / s.cap.lb, Math.abs(a.ar) / s.cap.ar);
     return `<tr><td>${s.id}</td><td>${a.fe.toFixed(1)}</td><td>${a.lb.toFixed(1)}</td><td>${a.ar.toFixed(1)}</td><td>${Math.round(c * 100)}%</td></tr>`; }).join("");
   $("seg-table").innerHTML = `<table><tr><th>Segment</th><th>Flex</th><th>Bend L</th><th>Rot L</th><th>of cap</th></tr>${rows}</table>`;
@@ -523,6 +567,7 @@ function updateTech() {
   $("model-info").innerHTML = `<dt>Subject</dt><dd>female, 183 cm, 78 kg</dd><dt>Elements</dt><dd>${full.els.length}</dd><dt>Vertebrae, discs</dt><dd>24 + S + Co, ${n("disc")}</dd>
     <dt>Ribs, cartilages</dt><dd>${n("rib")}, ${n("cartilage")}</dd><dt>Sternum, clavicles, scapulae</dt><dd>${n("sternum")}, ${n("clavicle")}, ${n("scapula")}</dd>
     <dt>Hip bones, pelvic joints, hyoid</dt><dd>${n("hip")}, ${n("joint")}, ${n("hyoid")}</dd>
+    <dt>Arm and hand bones</dt><dd>${n("arm")} (per side: humerus, radius, ulna, 8 carpals, 5 metacarpals, 14 phalanges, 2 sesamoids)</dd>
     <dt>Frame</dt><dd>${st ? `${st.W} × ${st.H} px` : ""} at ${S.mm} mm/px</dd>`;
 }
 

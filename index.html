@@ -63,9 +63,9 @@ h1 { font-family: var(--f-display); font-size: 19px; font-weight: 600; margin: 0
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); font-weight: 600; }
 .seg button:disabled { opacity: 0.4; cursor: default; background: transparent; color: var(--muted); font-weight: 400; }
 .seg.small button { min-height: 30px; padding: 0 9px; font-size: 12px; }
-#region { display: grid; grid-template-columns: repeat(3, 1fr); }
-#region button:nth-child(4) { border-left: 0; }
-#region button:nth-child(n+4) { border-top: 1px solid var(--line2); }
+#region { display: grid; grid-template-columns: repeat(4, 1fr); }
+#region button:nth-child(5) { border-left: 0; }
+#region button:nth-child(n+5) { border-top: 1px solid var(--line2); }
 #region button { padding: 0 4px; }
 .orient { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
 .orient svg { flex: none; }
@@ -216,6 +216,7 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <label class="check" for="layer-clavicles"><input type="checkbox" id="layer-clavicles"> Shoulder girdle (clavicles, scapulae)</label>
           <label class="check" for="layer-pelvis"><input type="checkbox" id="layer-pelvis"> Pelvis (hip bones, sacroiliac joints, symphysis)</label>
           <label class="check" for="layer-hyoid"><input type="checkbox" id="layer-hyoid"> Hyoid</label>
+          <label class="check" for="layer-arms"><input type="checkbox" id="layer-arms"> Arms and hands</label>
           <label class="check" for="labels"><input type="checkbox" id="labels"> Anatomical labels</label>
           <label class="check" for="guides"><input type="checkbox" id="guides"> Centre guides</label>
           <div class="sub">Diagnostic colouring</div>
@@ -265,6 +266,8 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <dl class="kv" id="girdle"></dl>
           <div class="sub">Pelvis</div>
           <dl class="kv" id="pelvis-info"></dl>
+          <div class="sub">Arms (left / right)</div>
+          <dl class="kv" id="arm-info"></dl>
           <details class="inner adv"><summary>Segment angles</summary><div><div id="seg-table"></div></div></details>
           <div class="sub">How movement works</div>
           <ul class="notes">
@@ -276,7 +279,11 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
             <li>The pelvis is the root: tilt, hip hike and turn move both hip bones and the sacrum together about the hip axis, once; the spine's own angles ride on top.</li>
             <li>Pelvic joints move only a little and separately from the whole pelvis: the sacrum may nod ±2° against both hip bones (sacroiliac nutation) and the hip bones may counter-rotate ±0.5° each, shearing the symphysis by up to ≈ 1.5 mm.</li>
             <li>The hyoid has no bony joint; until the head and neck soft tissue exist it follows C3.</li>
-            <li>Attachment frames wait at both acetabula (femurs), both glenoids (humeri) and the atlas (skull); none of those bones is built.</li>
+            <li>Arms hang from the scapulae: the humeral head turns in the glenoid, so the arm follows every girdle and trunk movement. Arm controls are humerothoracic (relative to the chest) and are changes from relaxed standing; flexion and abduction share one envelope with rotation.</li>
+            <li>Raising the arm turns the shoulder blade up (scapulohumeral rhythm, ≈ 1 : 2.4): the collarbone moves back and turns on its long axis while the shoulder blade glides on the ribs. It reaches ≈ 22–24° instead of 45–50° in vivo, so the glenohumeral joint takes the rest and raising the arm sideways stops at 110°.</li>
+            <li>Elbow, forearm, wrist and finger joints turn about the centres of their joint surfaces; the radius turns about the radial head – ulnar head axis. The wrist moves as one unit about the head of the capitate.</li>
+            <li>Fingers and thumb follow three hand shapes (resting, open, closed) with every joint inside its referenced range; the ring and little metacarpals cup the palm in a fist.</li>
+            <li>Attachment frames wait at both acetabula (femurs) and the atlas (skull); a grip frame on each hand is ready for bars and dumbbells.</li>
           </ul>
           <div class="sub">Model</div>
           <dl class="kv" id="model-info"></dl>
@@ -2489,6 +2496,561 @@ else root.PelvisCore = API;
 })(typeof self !== "undefined" ? self : this);
 
 </script>
+<script id="arm-src">
+// Arm core: both upper limbs — humerus, ulna, radius, 8 carpal bones, 5 metacarpals, 14 phalanges and the two thumb
+// sesamoids per side — with their joints, reference ranges and the forward kinematics of the limb.
+// Units: mm. Character space as everywhere: x = subject's left, y = up (floor 0), z = anterior.
+//
+// Construction. Every bone of the LEFT arm is built in one anatomical construction frame A (arm hanging, elbow straight,
+// palm forward, fingers straight): origin at the glenohumeral (GH) joint centre = centre of the humeral head, x lateral,
+// y up, z anterior. The forearm and hand are drawn in a forearm frame F (origin at the elbow centre, forearm axis −y)
+// that sits in A at the carrying angle. Each element's local frame is A translated to the element's joint centre, so a
+// rest or posed element is one rigid transform of A. The right arm is the exact mirror. Stable IDs, e.g. HUMERUS_L,
+// ULNA_L, RADIUS_L, SCAPHOID_L … HAMATE_L, MC1_L … MC5_L, PP1_L … PP5_L, MP2_L … MP5_L, DP1_L … DP5_L, SES_R_L, SES_U_L.
+//
+// Joints are rotations about the centres of curvature of their articular surfaces, and the opposing surfaces are carved
+// from the same centres, so a joint space stays the same through its range: GH (head sphere), humeroulnar (trochlea
+// about the flexion axis), humeroradial (capitulum sphere), proximal and distal radioulnar (forearm axis), wrist
+// (capitate head), MCP (metacarpal head sphere), PIP / DIP / IP (condylar spools), thumb CMC (saddle, as a sphere).
+(function (root) {
+"use strict";
+const NODE = typeof module !== "undefined" && module.exports;
+const C = NODE ? require("./spine-core.js") : root.SpineCore;
+const DEG = Math.PI / 180;
+
+// ---------- vectors / transforms ----------
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const len = (a) => Math.hypot(a[0], a[1], a[2]);
+const nrm = (a) => { const l = len(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const mm = (A, B) => A.map((r) => [0, 1, 2].map((j) => r[0] * B[0][j] + r[1] * B[1][j] + r[2] * B[2][j]));
+const mv = (A, v) => [0, 1, 2].map((i) => A[i][0] * v[0] + A[i][1] * v[1] + A[i][2] * v[2]);
+const tr = (A) => [0, 1, 2].map((i) => [A[0][i], A[1][i], A[2][i]]);
+const I3 = () => [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+function axisAngle(k, a) {
+  const c = Math.cos(a), s = Math.sin(a), v = 1 - c, [x, y, z] = nrm(k);
+  return [[c + x * x * v, x * y * v - z * s, x * z * v + y * s], [y * x * v + z * s, c + y * y * v, y * z * v - x * s], [z * x * v - y * s, z * y * v + x * s, c + z * z * v]];
+}
+const rotvec = (w) => { const a = len(w); return a < 1e-12 ? I3() : axisAngle(w, a); };
+const ID = () => ({ R: I3(), t: [0, 0, 0] });
+const comp = (A, B) => ({ R: mm(A.R, B.R), t: add(mv(A.R, B.t), A.t) });
+const app = (A, p) => add(mv(A.R, p), A.t);
+const about = (R, p) => ({ R, t: sub(p, mv(R, p)) });           // rotation R about the point p
+const MIR = [[-1, 0, 0], [0, 1, 0], [0, 0, 1]];
+const mirT = (T) => ({ R: mm(MIR, mm(T.R, MIR)), t: mv(MIR, T.t) });
+
+// ---------- parts (continue the skeleton's numbering) ----------
+const P = { HUM_HEAD: 64, GREATER_TUB: 65, LESSER_TUB: 66, HUM_SHAFT: 67, DELTOID_TUB: 68, CAPITULUM: 69, TROCHLEA: 70,
+  MED_EPI: 71, LAT_EPI: 72, HUM_FOSSA: 73, OLECRANON: 74, CORONOID: 75, TROCH_NOTCH: 76, ULNA_SHAFT: 77, ULNA_HEAD: 78,
+  ULNA_STYLOID: 79, RAD_HEAD: 80, RAD_NECK: 81, RAD_SHAFT: 82, RAD_DISTAL: 83, RAD_STYLOID: 84,
+  SCAPHOID: 85, LUNATE: 86, TRIQUETRUM: 87, PISIFORM: 88, TRAPEZIUM: 89, TRAPEZOID: 90, CAPITATE: 91, HAMATE: 92,
+  MC_BASE: 93, MC_SHAFT: 94, MC_HEAD: 95, PH_BASE: 96, PH_SHAFT: 97, PH_HEAD: 98, PH_TUFT: 99, SESAMOID: 100 };
+Object.assign(C.PART_NAMES, { 64: "Head of humerus", 65: "Greater tubercle", 66: "Lesser tubercle and intertubercular groove", 67: "Shaft of humerus",
+  68: "Deltoid tuberosity", 69: "Capitulum", 70: "Trochlea", 71: "Medial epicondyle", 72: "Lateral epicondyle", 73: "Olecranon and coronoid fossae",
+  74: "Olecranon", 75: "Coronoid process", 76: "Trochlear notch and radial notch", 77: "Shaft of ulna", 78: "Head of ulna", 79: "Ulnar styloid process",
+  80: "Head of radius", 81: "Neck and radial tuberosity", 82: "Shaft of radius", 83: "Distal radius (carpal surface, ulnar notch)", 84: "Radial styloid process",
+  85: "Scaphoid", 86: "Lunate", 87: "Triquetrum", 88: "Pisiform", 89: "Trapezium", 90: "Trapezoid", 91: "Capitate", 92: "Hamate (and hook)",
+  93: "Base of metacarpal", 94: "Shaft of metacarpal", 95: "Head of metacarpal", 96: "Base of phalanx", 97: "Shaft of phalanx", 98: "Head of phalanx (condyles)",
+  99: "Tuberosity of distal phalanx (tuft)", 100: "Sesamoid bone" });
+
+// ------------------------------------------------------------------------------------------
+// 1. Reference data. Adult female, scaled toward 183 cm where a stature effect is expected.
+//    Lengths: female long-bone means relative to stature (humerus ≈ 18.8 %, ulna ≈ 14.8 %, radius ≈ 13.5 % of stature;
+//    Trotter & Gleser 1952 female sample, cross-checked with their stature regressions, which give 372 / 293 / 270 mm
+//    for 183 cm — the model stays within about two standard errors). Humeral head ≈ 44 mm (female vertical head
+//    diameter ≈ 41–43 mm), biepicondylar width ≈ 62 mm, neck–shaft angle 135°, retroversion ≈ 25° (17–30° reported),
+//    carrying angle 13° (female means 13–16°, split about evenly between the humeral trochlea and the ulna).
+//    Segment check: GH → elbow 311 mm (elbow at ≈ 0.63 H), elbow → wrist 261 mm (Drillis & Contini: 0.146 H = 267).
+//    Hand: metacarpal and phalangeal lengths from adult reference values (Buryanov & Kotiuk 2010 proportions; female
+//    phalanges ≈ 8 % shorter than male, e.g. PP1 25.8 vs 28.0 mm), scaled; hand length ≈ 0.107 H.
+// ------------------------------------------------------------------------------------------
+const REFS = [
+  "Trotter & Gleser 1952, Am J Phys Anthropol 10:463 (long-bone lengths and stature, female sample)",
+  "Drillis & Contini 1966 / Winter 2009, Biomechanics and Motor Control of Human Movement (segment lengths relative to stature)",
+  "Buryanov & Kotiuk 2010, Int J Morphol 28:755 (proportions of hand segments)",
+  "Standring, Gray's Anatomy 42e (humerus, radius, ulna, carpus, metacarpals, phalanges, joints)",
+  "Youm et al. 1978, J Bone Joint Surg 60A:423 (wrist rotation centre in the head of the capitate)",
+  "American Academy of Orthopaedic Surgeons 1965 / Greene & Heckman 1994 (joint motion: shoulder, elbow, forearm, wrist, digits)",
+  "Soucie et al. 2011, Haemophilia 17:500 (normal joint ROM by sex and age, CDC)",
+  "Hume et al. 1990, J Hand Surg 15A:240 (active finger motion in daily activities: MCP 100°, PIP 105°, DIP 85°; thumb MCP 56°, IP 73°)",
+  "Cooney et al. 1981, J Bone Joint Surg 63A:1371 (thumb CMC: flexion–extension 53°, abduction–adduction 42°, rotation 17°)",
+  "Inman, Saunders & Abbott 1944; Ludewig et al. 2009, J Bone Joint Surg 91A:378; McClure et al. 2001 (scapulohumeral rhythm ≈ 2:1 to 2.4:1)",
+  "Lee & Jung 2015 (resting hand posture: PIP flexed most, DIP least); El-Shennawy et al. 2001 (ring / little CMC flexion)",
+];
+// abductionCap: humerothoracic abduction control limit (see limits()). In the raised-arm girdle mode (thorax-rig.js) the
+// scapula turns up ≈ 22–23° (in vivo 45–50°: the resting scapula's internal rotation is too low, open review point), and
+// the greater tubercle meets the acromion beyond ≈ 110°. Adding humeral external rotation did not help at this upward
+// rotation (tested: clearance worse), so abduction is capped rather than coupled.
+const ARM = { abductionCap: 110, carrying: 13, axisTilt: 6.5, headR: 22, retroversion: 25, neckShaft: 135, wristR: 17, wristGap: 1.5, carpalGap: 1.0,
+  restGap: { gh: 1.5, elbow: 1.0, radioulnar: 0.9, mcp: 1.5, ip: 1.2 } };
+// Active ranges, degrees from the clinical zero (anatomical position; forearm zero = thumb up, mid-position).
+// Controls reach SETTINGS.conservative (85 %) of them, like everywhere else in the rig.
+const ROM = {
+  shoulder: { flexion: 180, extension: 60, abduction: 180, adduction: 30, internal: 70, external: 90 },
+  elbow: { flexion: 150, extension: 0 },
+  forearm: { pronation: 80, supination: 80 },
+  wrist: { flexion: 80, extension: 70, radial: 20, ulnar: 30 },
+  mcp: { flexion: [90, 90, 90, 95], extension: 20, abduction: 20 },      // index, middle, ring, little
+  pip: { flexion: 100 }, dip: { flexion: 80 },
+  cmc45: { ring: 10, little: 20 },                                       // CMC flexion of the ring and little metacarpals (cupping)
+  thumb: { cmcFlexion: 25, cmcExtension: 25, cmcAbduction: 40, cmcRotation: 17, mcp: 56, ip: 73 },
+  rhythm: { scapularShare: 0.29, clavicleElevation: 0.08, clavicleRetraction: 0.12 },   // per degree of humeral elevation
+  approx: "AAOS / Soucie ranges (mean active, not mean + SD); finger and thumb split of the controls into joints and the " +
+    "scapulohumeral rhythm coefficients are approximations; the wrist rotates as one unit about the capitate head " +
+    "(radiocarpal / midcarpal sharing, Sarrafian 1977, is not modelled); anatomical position = 90° supination",
+  refs: REFS,
+};
+const K = 0.85;
+
+// ------------------------------------------------------------------------------------------
+// 2. Construction frame A (left arm). Elbow centre E, flexion axis EAX (tilted by half the carrying angle); forearm
+//    frame F placed at the full carrying angle (distal end lateral).
+// ------------------------------------------------------------------------------------------
+const E_A = [4, -311, 9];
+const EAX = nrm([Math.cos(ARM.axisTilt * DEG), Math.sin(ARM.axisTilt * DEG), 0]);
+const RF = axisAngle([0, 0, 1], ARM.carrying * DEG);
+const F = (p) => add(E_A, mv(RF, p));                 // forearm / hand construction coordinates → A
+const Fd = (v) => mv(RF, v);                          // directions
+const eF = mv(tr(RF), EAX);                           // elbow axis in F
+const CC_F = mul(eF, 12);                             // capitulum centre (F)
+const UH_F = [-5, -237, -1];                          // ulnar head centre (F), on the forearm rotation axis
+const UAX_F = nrm(sub(UH_F, CC_F));                   // forearm rotation axis, capitulum → ulnar head (distal)
+const RH_F = add(CC_F, mul(UAX_F, 15));               // radial head centre
+const W_F = [4, -261, 1];                             // wrist rotation centre: head of the capitate
+const KEY = { GH: [0, 0, 0], E: E_A, CC: F(CC_F), UH: F(UH_F), UAX: Fd(UAX_F), RH: F(RH_F), W: F(W_F), EAX };
+
+// ---------- primitives (A coordinates) ----------
+function capsule(a, b, ra, rb, part) {
+  const ab = sub(b, a), L2 = dot(ab, ab) || 1e-9;
+  return { c: lerp(a, b, 0.5), R: Math.sqrt(L2) / 2 + Math.max(ra, rb) + 1, part, d(p) {
+    const h = Math.max(0, Math.min(1, dot(sub(p, a), ab) / L2)); return len(sub(p, add(a, mul(ab, h)))) - (ra + (rb - ra) * h); } };
+}
+function chain(pts, rs, part) { const out = []; for (let i = 0; i < pts.length - 1; i++) out.push(capsule(pts[i], pts[i + 1], rs[i], rs[i + 1], part)); return out; }
+function ellO(c, axes, r, part) {      // oriented ellipsoid: axes = 3 unit vectors, r = radii along them
+  return { c, R: Math.max(...r) + 1, part, d(p) {
+    const q = sub(p, c), x = dot(q, axes[0]) / r[0], y = dot(q, axes[1]) / r[1], z = dot(q, axes[2]) / r[2];
+    const k0 = Math.sqrt(x * x + y * y + z * z), k1 = Math.sqrt((x / r[0]) ** 2 + (y / r[1]) ** 2 + (z / r[2]) ** 2);
+    return k0 * (k0 - 1) / Math.max(k1, 1e-6); } };
+}
+const AX = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], AXF = AX.map(Fd);
+const ell = (c, r, part, axes) => ellO(c, axes || AX, r, part);
+const sph = (c, r, part) => ({ c, R: r + 1, part, d: (p) => len(sub(p, c)) - r });
+function cyl(a, b, r, part, round = 0.8) {       // capped cylinder with rounded rim, along a → b
+  const ab = sub(b, a), L = len(ab), u = mul(ab, 1 / L), m = lerp(a, b, 0.5);
+  return { c: m, R: L / 2 + r + 1, part, d(p) {
+    const q = sub(p, m), h = dot(q, u), rr = len(sub(q, mul(u, h)));
+    const dx = rr - (r - round), dy = Math.abs(h) - (L / 2 - round);
+    return Math.min(Math.max(dx, dy), 0) + Math.hypot(Math.max(dx, 0), Math.max(dy, 0)) - round; } };
+}
+const frame = (d, upHint) => { const n = nrm(sub(upHint, mul(d, dot(upHint, d)))); return { d, n, k: cross(d, n) }; };
+function smin(a, b, k) { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (b - a) / k)); return b * (1 - h) + a * h - k * h * (1 - h); }
+// cut helpers: return a signed distance of the volume to remove
+const cutSphere = (c, r) => (p) => len(sub(p, c)) - r;
+const cutCapsule = (a, b, r) => { const q = capsule(a, b, r, r, 0); return (p) => q.d(p); };
+const cutEll = (c, r, axes) => { const q = ellO(c, axes || AX, r, 0); return (p) => q.d(p); };
+
+// ------------------------------------------------------------------------------------------
+// 3. Bones (left side, A coordinates). Each: { id, name, region, seg, pivot, prims, cuts, trims, k }
+// ------------------------------------------------------------------------------------------
+const BONES = [];
+const bone = (o) => { BONES.push({ cuts: [], trims: [], k: 1.6, ...o }); };
+
+// ulnar processes that enter the humeral fossae (shared by the ulna and the fossae carved for them)
+const OLE = { c: [-4, 4, -12], r: [9, 13, 8] }, COR = { c: [-4, -11, 9], r: [7.5, 6, 8.5] };
+const notchCut = () => { const e = eF; return cutCapsule(F(mul(e, 0)), F(mul(e, -24)), 12.5 + ARM.restGap.elbow); };
+function humerus() {
+  const r = ARM.headR, NS = (180 - ARM.neckShaft) * DEG, RV = ARM.retroversion * DEG;
+  const hA = nrm([-Math.sin(NS) * Math.cos(RV), Math.cos(NS), -Math.sin(NS) * Math.sin(RV)]);     // head axis: medial, up, back
+  const head = { c: [0, 0, 0], R: r + 2, part: P.HUM_HEAD, d: (p) => Math.max(len(p) - r, -(dot(p, hA) + 6)) };
+  const E = E_A, e = EAX, prims = [head];
+  prims.push(capsule(mul(hA, -3), [6, -24, 2], 15, 13.5, P.HUM_SHAFT));                         // anatomical / surgical neck
+  prims.push(ell([17, -6, -2], [8.5, 15, 13], P.GREATER_TUB), ell([5, -15, 14], [6.5, 9, 6], P.LESSER_TUB));
+  prims.push(...chain([[6, -26, 2], [7, -60, 2], [7, -120, 1], [6, -180, 0], [5, -232, -1], [5, -262, -1]], [13, 11.2, 10.4, 10, 10, 11], P.HUM_SHAFT));
+  prims.push(ell([15, -138, 3], [4, 20, 6], P.DELTOID_TUB));
+  // distal humerus: flattened, widening into the condyles; supracondylar ridges to the epicondyles
+  prims.push(ell([4, -283, -1], [23, 26, 9], P.HUM_SHAFT));
+  prims.push(capsule([13, -238, -1], [25, -300, -4], 4.5, 5, P.LAT_EPI), capsule([-4, -238, -1], [-21, -298, -4], 4.5, 5.5, P.MED_EPI));
+  prims.push(ell(add(E, [22, 6, -4]), [5, 8, 6], P.LAT_EPI), ell(add(E, [-27, 6, -6]), [8, 8.5, 7], P.MED_EPI));
+  // articular condyle: capitulum (sphere) and trochlea (spool about the flexion axis, deeper medial lip)
+  const cc = add(E, mul(e, 12));
+  prims.push(sph(cc, 11, P.CAPITULUM));
+  prims.push(Object.assign(capsule(add(E, mul(e, -13)), add(E, mul(e, -21)), 12.5, 12.5, P.TROCHLEA), { k: 0.8 }),
+    Object.assign(capsule(add(E, mul(e, -2)), add(E, mul(e, -10)), 10.6, 10.6, P.TROCHLEA), { k: 0.8 }),
+    Object.assign(capsule(add(E, mul(e, 0)), add(E, mul(e, 2)), 10, 10, P.TROCHLEA), { k: 0.8 }));   // lateral lip, clear of the radial head
+  bone({ id: "HUMERUS", name: "Humerus", region: "humerus", seg: "humerus", pivot: [0, 0, 0], prims, k: 2.4,
+    cuts: [cutCapsule([11, -4, 18], [9, -55, 13], 3.2),                                      // intertubercular (bicipital) groove
+      cutEll([1, -297, -7], [11.5, 14.5, 7.5]),                                                // olecranon fossa (posterior)
+      cutEll([1, -296, 12], [7, 7, 4]),                                                         // coronoid fossa (anterior)
+      // the fossae also take the olecranon in full extension and the coronoid in full flexion, with the joint space
+      // (the processes as built in the ulna, outside the trochlear notch)
+      ...(() => { const nc = notchCut(), g = ARM.restGap.elbow, ole = cutEll(F(OLE.c), OLE.r.map((v) => v + g), AXF), cor = cutEll(F(COR.c), COR.r.map((v) => v + g), AXF);
+        const Rf = axisAngle(mul(EAX, -1), K * ROM.elbow.flexion * DEG), back = (q) => add(mv(tr(Rf), sub(q, E)), E);
+        return [(q) => Math.max(ole(q), -nc(q)), (q) => { const u = back(q); return Math.max(cor(u), -nc(u)); }]; })()],
+    cutParts: [P.LESSER_TUB, P.HUM_FOSSA, P.HUM_FOSSA, P.HUM_FOSSA, P.HUM_FOSSA], extra: { headAxis: hA, capitulum: cc } });
+}
+function ulna() {
+  const prims = [], e = eF;
+  prims.push(ell(F([-6, -6, -3]), [11, 17, 12.5], P.TROCH_NOTCH, AXF));
+  prims.push(ell(F(OLE.c), OLE.r, P.OLECRANON, AXF));
+  prims.push(ell(F(COR.c), COR.r, P.CORONOID, AXF));
+  // shaft posteromedial to the forearm rotation axis, so the radius passes in front of it in pronation
+  prims.push(...chain([[-6, -20, -6], [-7, -70, -13], [-7, -140, -9], [-6, -200, -5], [-5, -228, -2]].map(F), [8.5, 7.2, 6.2, 5.8, 6.4], P.ULNA_SHAFT));
+  prims.push(sph(F(UH_F), 8, P.ULNA_HEAD));
+  prims.push(capsule(F([-9.5, -239, -5]), F([-10.5, -250, -5.5]), 3.2, 2, P.ULNA_STYLOID));
+  const tubSweep = 6.4 + 5 + ARM.restGap.radioulnar;                                          // reach of the radial tuberosity from the axis
+  bone({ id: "ULNA", name: "Ulna", region: "forearm", seg: "ulna", pivot: E_A, prims, k: 2.2,
+    cuts: [notchCut(),                                                                          // trochlear notch: around the trochlea
+      cutCapsule(F(add(CC_F, mul(UAX_F, 9))), F(add(CC_F, mul(UAX_F, 22))), 10.5 + ARM.restGap.radioulnar),   // radial notch
+      cutSphere(KEY.W, ARM.wristR + 1.5),                                                      // room for the triangular fibrocartilage
+      cutCapsule(F(add(CC_F, mul(UAX_F, 33))), F(add(CC_F, mul(UAX_F, 47))), tubSweep)],        // hollow below the radial notch for the tuberosity
+    cutParts: [P.TROCH_NOTCH, P.TROCH_NOTCH, P.ULNA_HEAD, P.ULNA_SHAFT] });
+}
+function radius() {
+  const prims = [], ax = (t) => add(CC_F, mul(UAX_F, t));
+  prims.push(cyl(F(ax(9)), F(ax(21)), 10.5, P.RAD_HEAD, 1.6));
+  prims.push(capsule(F(ax(20)), F(ax(33)), 7, 6.6, P.RAD_NECK));
+  const tub = add(ax(40), [-5, 0, 4]);
+  prims.push(ell(F(tub), [5, 8, 5], P.RAD_NECK, AXF));
+  // shaft: bowed laterally, widening distally into the carpal end (continuous with the distal ellipsoid)
+  prims.push(...chain([ax(32), [14, -70, 2], [22, -120, 2], [24, -170, 2], [21, -200, 1.5], [14, -224, 0.5]].map(F), [6.6, 6.2, 6.2, 7, 8.5, 10.5], P.RAD_SHAFT));
+  prims.push(ell(F([9, -234, 0]), [15.5, 10, 10.5], P.RAD_DISTAL, AXF));
+  prims.push(capsule(F([18, -230, -1]), F([21, -253, 1]), 5.5, 3, P.RAD_STYLOID));
+  bone({ id: "RADIUS", name: "Radius", region: "forearm", seg: "radius", pivot: F(RH_F), prims, k: 2.2,
+    cuts: [cutSphere(KEY.CC, 11 + ARM.restGap.elbow),                                        // fovea of the head on the capitulum
+      cutSphere(KEY.UH, 8 + ARM.restGap.radioulnar),                                           // ulnar notch (distal radioulnar joint)
+      cutCapsule(sub(KEY.UH, mul(KEY.UAX, 18)), sub(KEY.UH, mul(KEY.UAX, 4)), 6.4 + ARM.restGap.radioulnar + 0.6),   // around the ulna above its head, any pronation
+      cutSphere(KEY.W, ARM.wristR)],                                                            // carpal (radiocarpal) surface
+    cutParts: [P.RAD_HEAD, P.RAD_DISTAL, P.RAD_DISTAL, P.RAD_DISTAL] });
+}
+
+// ---------- hand (F coordinates; palm +z, fingers −y, thumb +x in the anatomical position) ----------
+// metacarpal rays: base point, direction, length, head radius
+const RAYS = {
+  2: { base: [12, -285, 1], dir: [0.17, -1, 0.07], L: 65, rh: 7, ph: [38, 22, 16] },
+  3: { base: [3, -286, 0], dir: [0.03, -1, 0.05], L: 62, rh: 7.5, ph: [43, 27, 18] },
+  4: { base: [-6, -284, 0], dir: [-0.1, -1, 0.08], L: 55, rh: 6.5, ph: [40, 26, 18] },
+  5: { base: [-13, -281, 2], dir: [-0.22, -1, 0.12], L: 51, rh: 6, ph: [32, 18, 16] },
+  1: { base: [25.5, -283, 10], dir: [0.6, -0.76, 0.2], L: 42, rh: 6.5, ph: [29, null, 21] },
+};
+const DIGITS = [1, 2, 3, 4, 5];
+const DNAME = { 1: "thumb", 2: "index finger", 3: "middle finger", 4: "ring finger", 5: "little finger" };
+// digit geometry in A: joint centres (MCP, PIP, DIP / IP) and frames (d distal, n palmar, k flexion axis)
+const DG = {};
+for (const i of DIGITS) {
+  const r = RAYS[i], d = nrm(Fd(nrm(r.dir))), base = F(r.base);
+  const pal = i === 1 ? Fd(nrm([-0.62, 0.05, 0.78])) : Fd([0, 0, 1]);
+  const fr = frame(d, pal);
+  const mcp = add(base, mul(d, r.L - r.rh));
+  const g = ARM.restGap, rh1 = i === 1 ? 5 : [0, 0, 4.6, 5, 4.6, 4][i], rh2 = [0, 0, 3.8, 4.1, 3.9, 3.4][i];
+  const p1b = add(mcp, mul(d, r.rh + g.mcp)), j1 = add(p1b, mul(d, r.ph[0] - rh1));
+  let p2b = null, j2 = null, p3b;
+  if (i === 1) p3b = add(j1, mul(d, rh1 + g.ip));
+  else { p2b = add(j1, mul(d, rh1 + g.ip)); j2 = add(p2b, mul(d, r.ph[1] - rh2)); p3b = add(j2, mul(d, rh2 + g.ip)); }
+  DG[i] = { ...fr, base, mcp, rh: r.rh, p1b, j1, rh1, p2b, j2, rh2, p3b, tip: add(p3b, mul(d, r.ph[2])), L: r.L, ph: r.ph };
+}
+const CMC1 = add(DG[1].base, mul(DG[1].d, 2.5));            // thumb CMC centre, just inside the base of MC1
+
+function carpus() {
+  const W = KEY.W, gap = ARM.wristGap, inR = ARM.wristR - gap;
+  // proximal surfaces of the carpus lie on a sphere about the wrist centre (radiocarpal joint space), distal parts free
+  const prox = (p) => Math.min(len(sub(p, W)) - inR, dot(sub(p, W), Fd([0, 1, 0])) + 2);   // removed: proximal of the plane AND outside the sphere
+  const capHead = cutSphere(W, 7 + 1.0);
+  const b = (id, name, part, prims, cuts = [], extra = {}) => bone({ id, name, region: "carpus", seg: "carpus", pivot: W, prims, cuts, trims: [prox], k: 1.2, cutParts: cuts.map(() => part), ...extra });
+  b("SCAPHOID", "Scaphoid", P.SCAPHOID, [capsule(F([14, -250, -1]), F([19, -267, 5]), 6.4, 5.6, P.SCAPHOID), ell(F([20.5, -270, 8.5]), [4.6, 4.6, 4.4], P.SCAPHOID, AXF)], [capHead]);
+  b("LUNATE", "Lunate", P.LUNATE, [ell(F([4, -251.5, 0.5]), [7.6, 7, 9.2], P.LUNATE, AXF)], [capHead]);
+  b("TRIQUETRUM", "Triquetrum", P.TRIQUETRUM, [ell(F([-9.5, -257, -1.5]), [6.6, 7, 7.2], P.TRIQUETRUM, AXF)], [capHead]);
+  b("PISIFORM", "Pisiform", P.PISIFORM, [ell(F([-10.5, -259, 9.5]), [4.6, 5.6, 4.4], P.PISIFORM, AXF)]);
+  const mc1Cup = cutSphere(CMC1, 5.6 + 1.2);
+  b("TRAPEZIUM", "Trapezium", P.TRAPEZIUM, [ell(F([21, -276, 5.5]), [7.4, 8, 7.6], P.TRAPEZIUM, AXF), ell(F([24, -278, 11]), [4, 4.5, 3.5], P.TRAPEZIUM, AXF)], [mc1Cup]);
+  b("TRAPEZOID", "Trapezoid", P.TRAPEZOID, [ell(F([11.5, -277.5, 0.5]), [5.6, 7, 7.6], P.TRAPEZOID, AXF)]);
+  b("CAPITATE", "Capitate", P.CAPITATE, [sph(W, 7, P.CAPITATE), ell(F([3.5, -273, -0.5]), [7.6, 12, 8.6], P.CAPITATE, AXF)]);
+  b("HAMATE", "Hamate", P.HAMATE, [ell(F([-7.5, -274, 0]), [7, 9.6, 8.6], P.HAMATE, AXF), capsule(F([-8.5, -276, 7]), F([-8.5, -279, 14.5]), 3.4, 2.4, P.HAMATE)], [capHead]);
+}
+function digits() {
+  for (const i of DIGITS) {
+    const g = DG[i], { d, n, k } = g, A3 = [k, d, n], sfx = String(i), gp = ARM.restGap;
+    // metacarpal: base block, slender shaft bowed dorsally, rounded head (wider on its palmar side)
+    const mcBase = add(g.base, mul(d, 5)), mcEnd = sub(g.mcp, mul(d, 4)), mid = sub(lerp(mcBase, mcEnd, 0.5), mul(n, 1.2));
+    const sr = i === 1 ? 4.4 : i === 3 ? 4.1 : i === 2 ? 4.2 : 3.6;
+    const mc = [ellO(mcBase, A3, i === 1 ? [7, 5.5, 6.5] : [6.4, 6, 7.2], P.MC_BASE), ...chain([mcBase, mid, mcEnd], [sr + 0.6, sr, sr + 0.4], P.MC_SHAFT),
+      ellO(add(g.mcp, mul(n, 0.8)), A3, [g.rh * 0.92, g.rh, g.rh * 1.08], P.MC_HEAD)];
+    // MC1 base: the saddle on the trapezium, modelled as a cap of the sphere about the CMC centre (the trapezium's facet is
+    // carved from the same centre, 1.2 mm further out)
+    const mcTrims = i === 1 ? [(p) => (dot(sub(p, CMC1), d) < 2 ? len(sub(p, CMC1)) - 5.6 : -100)] : [];
+    bone({ id: `MC${sfx}`, name: `Metacarpal ${["", "I (thumb)", "II (index)", "III (middle)", "IV (ring)", "V (little)"][i]}`, region: "hand", seg: `MC${sfx}`, pivot: i === 1 ? CMC1 : g.base,
+      prims: mc, trims: mcTrims, k: 1.4, cutParts: [] });
+    // proximal phalanx: base cupped around the metacarpal head, shaft flat on its palmar side, bicondylar head (spool)
+    const p1End = add(g.j1, mul(d, 0)), b1 = add(g.p1b, mul(d, 3.2));
+    const pr1 = i === 1 ? 4.0 : [0, 0, 3.7, 3.9, 3.7, 3.2][i];
+    const pp = [ellO(b1, A3, [pr1 + 2.6, 3.6, pr1 + 1.2], P.PH_BASE), ...chain([b1, sub(lerp(b1, p1End, 0.5), mul(n, 0.4)), sub(p1End, mul(d, 2))], [pr1, pr1 - 0.5, pr1 - 0.2], P.PH_SHAFT),
+      capsule(sub(g.j1, mul(k, g.rh1 * 0.55)), add(g.j1, mul(k, g.rh1 * 0.55)), g.rh1, g.rh1, P.PH_HEAD)];
+    bone({ id: `PP${sfx}`, name: `Proximal phalanx, ${DNAME[i]}`, region: "fingers", seg: `PP${sfx}`, pivot: g.mcp, prims: pp,
+      cuts: [cutSphere(g.mcp, g.rh + gp.mcp)], cutParts: [P.PH_BASE], k: 1.1 });
+    if (i !== 1) {
+      const b2 = add(g.p2b, mul(d, 2.6)), p2End = g.j2, pr2 = [0, 0, 3.0, 3.2, 3.1, 2.6][i];
+      const mp = [ellO(b2, A3, [pr2 + 2.2, 3.0, pr2 + 1.0], P.PH_BASE), ...chain([b2, sub(lerp(b2, p2End, 0.5), mul(n, 0.3)), sub(p2End, mul(d, 1.5))], [pr2, pr2 - 0.4, pr2 - 0.1], P.PH_SHAFT),
+        capsule(sub(g.j2, mul(k, g.rh2 * 0.55)), add(g.j2, mul(k, g.rh2 * 0.55)), g.rh2, g.rh2, P.PH_HEAD)];
+      bone({ id: `MP${sfx}`, name: `Middle phalanx, ${DNAME[i]}`, region: "fingers", seg: `MP${sfx}`, pivot: g.j1, prims: mp,
+        cuts: [cutCapsule(sub(g.j1, mul(k, 6)), add(g.j1, mul(k, 6)), g.rh1 + gp.ip)], cutParts: [P.PH_BASE], k: 1.0 });
+    }
+    // distal phalanx: base, short waist, flattened tuft (spade) at the tip
+    const jp = i === 1 ? g.j1 : g.j2, rhp = i === 1 ? g.rh1 : g.rh2, L3 = g.ph[2], b3 = add(g.p3b, mul(d, 2.2));
+    const pr3 = i === 1 ? 3.6 : [0, 0, 2.6, 2.8, 2.7, 2.3][i], tuft = add(g.p3b, mul(d, L3 - 3.4));
+    const dp = [ellO(b3, A3, [pr3 + 1.8, 2.6, pr3 + 0.6], P.PH_BASE), capsule(b3, sub(tuft, mul(d, 1.5)), pr3 - 0.3, pr3 - 1.1, P.PH_SHAFT),
+      ellO(add(tuft, mul(n, 0.4)), A3, [pr3 + 0.9, 3.4, pr3 * 0.62], P.PH_TUFT)];
+    bone({ id: `DP${sfx}`, name: `Distal phalanx, ${DNAME[i]}`, region: "fingers", seg: `DP${sfx}`, pivot: jp, prims: dp,
+      cuts: [cutCapsule(sub(jp, mul(k, 6)), add(jp, mul(k, 6)), rhp + gp.ip)], cutParts: [P.PH_BASE], k: 0.9 });
+  }
+  // thumb sesamoids: in the palmar plate of the MCP joint, gliding on the head of MC1 (they move with the proximal phalanx)
+  const g = DG[1];
+  for (const [id, s, nm] of [["SES_R", 1, "Radial sesamoid (thumb)"], ["SES_U", -1, "Ulnar sesamoid (thumb)"]]) {
+    const c = add(add(g.mcp, mul(g.n, g.rh + 1.5 + 3)), add(mul(g.k, 3.6 * s), mul(g.d, 1.5)));
+    bone({ id, name: nm, region: "fingers", seg: "PP1", pivot: g.mcp, prims: [ellO(c, [g.k, g.d, g.n], [3.0, 3.8, 2.6], P.SESAMOID)], k: 0.8 });
+  }
+}
+humerus(); ulna(); radius(); carpus(); digits();
+const BONE = Object.fromEntries(BONES.map((b) => [b.id, b]));
+// Joint spaces between neighbouring carpals and metacarpal bases (intercarpal, carpometacarpal and intermetacarpal joints):
+// where two raw shapes would overlap, the overlap is split along the surface where both are equally deep, leaving
+// ARM.carpalGap between them. These bones keep their rest relation (the carpus is one segment; MC4 / MC5 tilt about
+// their bases by at most 8.5° / 17°), so the split surfaces stay congruent.
+function rawOf(b) {
+  const pr = b.prims, bx = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+  for (const q of pr) for (let i = 0; i < 3; i++) { bx[i] = Math.min(bx[i], q.c[i] - q.R); bx[i + 3] = Math.max(bx[i + 3], q.c[i] + q.R); }
+  const d = (p) => { let v = 1e9; for (const q of pr) { const w = q.d(p); v = v === 1e9 ? w : smin(v, w, q.k || b.k); } return v; };
+  return { d, bx };
+}
+{
+  const ids = ["SCAPHOID", "LUNATE", "TRIQUETRUM", "PISIFORM", "TRAPEZIUM", "TRAPEZOID", "CAPITATE", "HAMATE", "MC2", "MC3", "MC4", "MC5"], g = ARM.carpalGap;
+  const raw = Object.fromEntries(ids.map((id) => [id, rawOf(BONE[id])]));
+  const near = (a, b) => [0, 1, 2].every((i) => a.bx[i] <= b.bx[i + 3] + g && b.bx[i] <= a.bx[i + 3] + g);
+  for (const a of ids) for (const b of ids) {
+    if (a === b || !near(raw[a], raw[b])) continue;
+    const A = raw[a], B = raw[b], bx = B.bx;
+    BONE[a].trims.push((p) => {
+      if (p[0] < bx[0] - g || p[1] < bx[1] - g || p[2] < bx[2] - g || p[0] > bx[3] + g || p[1] > bx[4] + g || p[2] > bx[5] + g) return -1e9;
+      return (A.d(p) - B.d(p) + g) / 2;
+    });
+  }
+}
+
+// ---------- compile: smooth union of a bone's primitives, minus its cuts, within its trims; chunked for the renderer ----------
+const CACHE = {};
+function shapeOf(id) {
+  if (CACHE[id]) return CACHE[id];
+  const b = BONE[id], prims = b.prims, K0 = b.k;
+  const evalList = (p, list) => {
+    let d = 1e9;
+    for (let i = 0; i < list.length; i++) { const v = list[i].d(p); d = d === 1e9 ? v : smin(d, v, list[i].k || K0); }
+    for (const c of b.cuts) { const v = -c(p); if (v > d) d = v; }
+    for (const t of b.trims) { const v = t(p); if (v > d) d = v; }
+    return d;
+  };
+  const box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+  const pb = prims.map((q) => { const r = q.R; return [q.c[0] - r, q.c[1] - r, q.c[2] - r, q.c[0] + r, q.c[1] + r, q.c[2] + r]; });
+  for (const a of pb) for (let i = 0; i < 3; i++) { box[i] = Math.min(box[i], a[i]); box[i + 3] = Math.max(box[i + 3], a[i + 3]); }
+  // chunks: slices along the longest axis, each with the primitives that reach it
+  const ext = [0, 1, 2].map((i) => box[i + 3] - box[i]), ax = ext.indexOf(Math.max(...ext)), n = Math.max(1, Math.ceil(ext[ax] / 26));
+  const chunks = [];
+  for (let s = 0; s < n; s++) {
+    const lo = box[ax] + (ext[ax] * s) / n, hi = box[ax] + (ext[ax] * (s + 1)) / n, pad = K0 + 1.5;
+    const list = prims.filter((q, i) => pb[i][ax] <= hi + pad && pb[i][ax + 3] >= lo - pad);
+    if (!list.length) continue;
+    const cb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+    for (const q of list) { const a = pb[prims.indexOf(q)]; for (let i = 0; i < 3; i++) { cb[i] = Math.min(cb[i], a[i]); cb[i + 3] = Math.max(cb[i + 3], a[i + 3]); } }
+    cb[ax] = Math.max(cb[ax], lo - 0.5); cb[ax + 3] = Math.min(cb[ax + 3], hi + 0.5);
+    chunks.push({ box: cb, f: (p) => evalList(p, list) });
+  }
+  const full = (p) => evalList(p, prims);
+  const partAt = (p) => {
+    for (let i = 0; i < b.cuts.length; i++) if (Math.abs(b.cuts[i](p)) < 1.0 && b.cutParts && b.cutParts[i]) return b.cutParts[i];
+    let best = 1e9, part = prims[0].part; for (const q of prims) { const v = q.d(p); if (v < best) { best = v; part = q.part; } } return part;
+  };
+  return (CACHE[id] = { full, chunks, box, partAt });
+}
+function compile(el) {
+  const S = shapeOf(el.bone), O = BONE[el.bone].pivot, sg = el.mirror ? -1 : 1;
+  const toA = (x, y, z) => [sg * x + O[0], y + O[1], z + O[2]];
+  const sdf = (x, y, z) => S.full(toA(x, y, z));
+  const toL = (c) => (sg > 0 ? [c[0] - O[0], c[1] - O[1], c[2] - O[2], c[3] - O[0], c[4] - O[1], c[5] - O[2]]
+    : [-(c[3] - O[0]), c[1] - O[1], c[2] - O[2], -(c[0] - O[0]), c[4] - O[1], c[5] - O[2]]);
+  return { sdf, partAt: (x, y, z) => S.partAt(toA(x, y, z)), box: toL(S.box),
+    chunks: S.chunks.map((c) => ({ box: toL(c.box), sdf: (x, y, z) => c.f(toA(x, y, z)) })) };
+}
+C.registerKind && C.registerKind("arm", compile);
+
+// ------------------------------------------------------------------------------------------
+// 4. Kinematics (left arm, A coordinates). Clinical joint angles q → rigid transform of every segment.
+//    Elbow: flexion about the trochlear axis. Forearm: pronation of the radius about the capitulum → ulnar-head axis
+//    (anatomical position = 90° supination). Wrist: flexion about the radius' transverse axis and deviation about the
+//    hand's dorsopalmar axis, both through the capitate head. Fingers: MCP abduction then flexion about the metacarpal
+//    head, PIP and DIP flexion about their condylar axes; ring and little CMC flexion; thumb CMC (in-plane flexion,
+//    palmar abduction, axial pronation), MCP and IP.
+// ------------------------------------------------------------------------------------------
+const R0 = (k, a) => axisAngle(k, a * DEG);
+function chainT(q) {
+  const S = { HUMERUS: ID() };
+  S.ULNA = about(R0(mul(EAX, -1), q.elbow), E_A);
+  S.RADIUS = comp(S.ULNA, about(R0(KEY.UAX, 90 + q.pron), KEY.CC));
+  const Rw = mm(R0(Fd([-1, 0, 0]), q.wflex), R0(Fd([0, 0, -1]), q.wdev));
+  S.CARPUS = comp(S.RADIUS, about(Rw, KEY.W));
+  for (const i of [2, 3, 4, 5]) {
+    const g = DG[i], f = q.f[i];
+    const MC = i === 4 || i === 5 ? comp(S.CARPUS, about(R0(g.k, f.cmc || 0), g.base)) : S.CARPUS;
+    S[`MC${i}`] = MC;
+    S[`PP${i}`] = comp(MC, about(mm(R0(g.n, f.abd), R0(g.k, f.mcp)), g.mcp));
+    S[`MP${i}`] = comp(S[`PP${i}`], about(R0(g.k, f.pip), g.j1));
+    S[`DP${i}`] = comp(S[`MP${i}`], about(R0(g.k, f.dip), g.j2));
+  }
+  const g = DG[1], t = q.thumb, zF = Fd([0, 0, 1]);
+  const Rc = mm(R0(mul(zF, -1), t.cmcF), mm(R0(cross(g.d, zF), t.cmcA), R0(g.d, t.cmcR)));
+  S.MC1 = comp(S.CARPUS, about(Rc, CMC1));
+  S.PP1 = comp(S.MC1, about(R0(g.k, t.mcp), g.mcp));
+  S.DP1 = comp(S.PP1, about(R0(g.k, t.ip), g.j1));
+  return S;
+}
+const segOf = (b) => (b.seg === "carpus" ? "CARPUS" : b.seg === "humerus" ? "HUMERUS" : b.seg === "ulna" ? "ULNA" : b.seg === "radius" ? "RADIUS" : b.seg);
+
+// relaxed standing: elbow slightly bent, forearm in mid-position (palm toward the thigh), wrist neutral, fingers in the
+// resting cascade (flexion increasing from index to little finger; PIP flexed most, DIP least), thumb resting beside the
+// index finger. Values are approximations of the reported resting posture.
+const REST = {
+  shoulder: { flex: -2, abd: 0, ir: 32 },          // humerothoracic, clinical (internal rotation from the frontal plane)
+  elbow: 12, pron: 0, wflex: 4, wdev: 6,
+  f: { 2: { mcp: 10, abd: -4, pip: 20, dip: 8, cmc: 0 }, 3: { mcp: 13, abd: 0, pip: 24, dip: 10, cmc: 0 },
+    4: { mcp: 16, abd: 2, pip: 28, dip: 12, cmc: 2 }, 5: { mcp: 20, abd: 6, pip: 32, dip: 14, cmc: 3 } },
+  thumb: { cmcF: 2, cmcA: 0, cmcR: 4, mcp: 8, ip: 8 },
+};
+// targets of the simple hand controls at their ends (85 % of the joint ranges): fist, open hand, spread, thumb
+const lim = {
+  fist: { 2: { mcp: K * ROM.mcp.flexion[0], pip: K * ROM.pip.flexion, dip: K * ROM.dip.flexion, cmc: 0 }, 3: { mcp: K * ROM.mcp.flexion[1], pip: K * ROM.pip.flexion, dip: K * ROM.dip.flexion, cmc: 0 },
+    4: { mcp: K * ROM.mcp.flexion[2], pip: K * ROM.pip.flexion, dip: K * ROM.dip.flexion, cmc: K * ROM.cmc45.ring }, 5: { mcp: K * ROM.mcp.flexion[3], pip: K * ROM.pip.flexion, dip: K * ROM.dip.flexion, cmc: K * ROM.cmc45.little } },
+  open: { mcp: -K * ROM.mcp.extension, pip: 0, dip: 0, cmc: 0 },
+  spread: { 2: K * ROM.mcp.abduction, 3: 0, 4: -K * ROM.mcp.abduction * 0.7, 5: -K * ROM.mcp.abduction },
+  together: { 2: -8, 3: 0, 4: 4, 5: 11 },          // the metacarpals diverge; adducted fingers lie side by side
+  oppose: { cmcF: K * ROM.thumb.cmcFlexion, cmcA: K * ROM.thumb.cmcAbduction, cmcR: K * ROM.thumb.cmcRotation, mcp: K * ROM.thumb.mcp * 0.75, ip: K * ROM.thumb.ip * 0.6 },
+  outThumb: { cmcF: -K * ROM.thumb.cmcExtension, cmcA: K * ROM.thumb.cmcAbduction * 0.35, cmcR: 0, mcp: 0, ip: 0 },
+};
+const blend = (r, a, b, c) => (c >= 0 ? r + (b - r) * c : r + (r - a) * c);   // c ∈ [−1, 1]: −1 → a, 0 → rest r, +1 → b
+const clampN = (v, a, b) => Math.max(a, Math.min(b, +v || 0));
+// limits of the controls (deltas from rest; shoulder deltas in the thorax frame)
+function limits() {
+  const s = ROM.shoulder, r = REST.shoulder;
+  return {
+    flex: [-K * s.extension - r.flex, K * s.flexion - r.flex], abd: [-K * s.adduction - r.abd, Math.min(K * s.abduction, ARM.abductionCap) - r.abd],
+    rot: [-K * s.external - r.ir, K * s.internal - r.ir],
+    elbow: [ROM.elbow.extension - REST.elbow, K * ROM.elbow.flexion - REST.elbow],
+    pron: [-K * ROM.forearm.supination - REST.pron, K * ROM.forearm.pronation - REST.pron],
+    wflex: [-K * ROM.wrist.extension - REST.wflex, K * ROM.wrist.flexion - REST.wflex], wdev: [-K * ROM.wrist.radial - REST.wdev, K * ROM.wrist.ulnar - REST.wdev],
+    curl: [-1, 1], spread: [-1, 1], thumb: [-1, 1],
+  };
+}
+const ZERO_ARM = () => ({ flex: 0, abd: 0, rot: 0, elbow: 0, pron: 0, wflex: 0, wdev: 0, curl: 0, spread: 0, thumb: 0 });
+const armZero = (a) => !a || Object.values(a).every((v) => !v);
+// controls → clamped values (shoulder and wrist share an ellipsoidal envelope each, like the other regions)
+function solveInput(a) {
+  const L = limits(), v = { ...ZERO_ARM(), ...(a || {}) };
+  for (const k of Object.keys(L)) v[k] = clampN(v[k], L[k][0], L[k][1]);
+  const env = (keys) => { const n = Math.hypot(...keys.map((k) => v[k] / (v[k] >= 0 ? L[k][1] : -L[k][0]) || 0)); if (n > 1) keys.forEach((k) => { v[k] /= n; }); return n; };
+  const shoulderEnv = env(["flex", "abd", "rot"]), wristEnv = env(["wflex", "wdev"]);
+  return { ...v, envelope: { shoulder: shoulderEnv, wrist: wristEnv } };
+}
+// clinical joint angles for clamped controls
+function jointAngles(v) {
+  const q = { elbow: REST.elbow + v.elbow, pron: REST.pron + v.pron, wflex: REST.wflex + v.wflex, wdev: REST.wdev + v.wdev, f: {}, thumb: {} };
+  for (const i of [2, 3, 4, 5]) {
+    const r = REST.f[i], fi = lim.fist[i], o = lim.open;
+    q.f[i] = { mcp: blend(r.mcp, o.mcp, fi.mcp, v.curl), pip: blend(r.pip, o.pip, fi.pip, v.curl), dip: blend(r.dip, o.dip, fi.dip, v.curl),
+      cmc: blend(r.cmc, 0, fi.cmc, v.curl), abd: blend(r.abd, lim.together[i], lim.spread[i], v.spread) * (v.curl > 0 ? 1 - 0.8 * v.curl : 1) };
+  }
+  for (const k of Object.keys(REST.thumb)) q.thumb[k] = blend(REST.thumb[k], lim.outThumb[k], lim.oppose[k], v.thumb);
+  return q;
+}
+// scapulohumeral rhythm: humeral elevation (deg) → girdle inputs added to the user's shoulder-girdle controls
+function rhythm(v) {
+  const E = Math.max(0, Math.hypot(Math.max(0, v.flex + REST.shoulder.flex), Math.max(0, v.abd + REST.shoulder.abd)) - Math.hypot(Math.max(0, REST.shoulder.flex), Math.max(0, REST.shoulder.abd)));
+  const r = ROM.rhythm;
+  return { elevation: E, up: r.scapularShare * E, elev: r.clavicleElevation * E, prot: -r.clavicleRetraction * E };
+}
+
+// ------------------------------------------------------------------------------------------
+// 5. Build: rest placement. The GH centre sits on the glenoid normal at the head radius plus the joint space; the
+//    humerus hangs in relaxed standing (REST.shoulder) and the chain takes the REST joint angles.
+// ------------------------------------------------------------------------------------------
+const RX = (a) => axisAngle([1, 0, 0], a * DEG), RZ = (a) => axisAngle([0, 0, 1], a * DEG);
+// humerothoracic orientation of the LEFT humerus from clinical angles: elevation (flexion about −x, abduction about +z,
+// combined as one rotation vector) after internal rotation about the humeral long axis
+const SHAFT = nrm(E_A);
+function humerusR(flex, abd, ir) {
+  return mm(rotvec([-flex * DEG, 0, abd * DEG]), axisAngle(SHAFT, ir * DEG));
+}
+let BUILT = null;
+function build(spine, thorax, shoulder) {
+  const scapL = shoulder.els.find((e) => e.id === "SCAP_L"), Rs = scapL.R;
+  const gc = C.toWorld(scapL, scapL.glenoid.c), gn = nrm(mv(Rs, scapL.glenoid.n));
+  // GH centre: along the glenoid normal so that the humeral head clears the glenoid's articular surface by the joint space
+  const scComp = C.compile(scapL), sdfS = (w) => { const l = C.toLocal(scapL, w); return scComp.sdf(l[0], l[1], l[2]); };
+  const capPts = [];
+  for (let a = 0; a < 6; a++) for (let b = 0; b < 12; b++) { const th = (a / 6) * 0.9, ph = (b / 12) * 2 * Math.PI, u = frame(mul(gn, -1), [0, 1, 0]);
+    capPts.push(add(add(mul(u.d, Math.cos(th)), mul(u.n, Math.sin(th) * Math.cos(ph))), mul(u.k, Math.sin(th) * Math.sin(ph)))); }
+  let t = ARM.headR;
+  for (let it = 0; it < 30; it++) {
+    const c = add(gc, mul(gn, t)); let m = 1e9; for (const u of capPts) m = Math.min(m, sdfS(add(c, mul(u, ARM.headR))));
+    if (Math.abs(m - ARM.restGap.gh) < 0.02) break; t += ARM.restGap.gh - m;
+  }
+  const GH = add(gc, mul(gn, t));
+  const Rh0 = humerusR(REST.shoulder.flex, REST.shoulder.abd, REST.shoulder.ir), H0 = { R: Rh0, t: GH };
+  const q0 = jointAngles(solveInput(ZERO_ARM())), S0 = chainT(q0);
+  const els = [];
+  for (const side of ["L", "R"]) {
+    for (const b of BONES) {
+      const T = comp(H0, S0[segOf(b)]), Ts = side === "L" ? T : mirT(T);
+      els.push({ kind: "arm", bone: b.id, id: `${b.id}_${side}`, name: `${b.name} ${side === "L" ? "left" : "right"}`, region: b.region, side,
+        o: app(Ts, side === "L" ? b.pivot : mv(MIR, b.pivot)), R: Ts.R, psi: 0, mirror: side === "R", seg: segOf(b) });
+    }
+  }
+  BUILT = { GH, Rh0, gn, gc, ghDepth: t };
+  return { els, GH, Rh0, q0, rom: ROM, refs: REFS, key: KEY, digits: DG };
+}
+
+// Posed arm elements (left side computed; right side mirrored). Inputs: the posed scapula transform (delta), the thorax
+// (sternum) transform, the user's arm controls. Returns element transforms and joint readouts.
+function poseArm(restEls, side, Ts, Tst, a) {
+  const v = solveInput(a), q = jointAngles(v), S = chainT(q);
+  const L = side === "L", TsL = L ? Ts : mirT(Ts), TstL = L ? Tst : mirT(Tst);
+  const GH = app(TsL, BUILT.GH);
+  const axis0 = mv(BUILT.Rh0, SHAFT);
+  const Q = mm(rotvec([-v.flex * DEG, 0, v.abd * DEG]), axisAngle(axis0, v.rot * DEG));
+  const Rh = mm(TstL.R, mm(Q, BUILT.Rh0)), H = { R: Rh, t: GH };
+  const out = {};
+  for (const el of restEls) {
+    if (el.kind !== "arm" || el.side !== side) continue;
+    const b = BONE[el.bone], T = comp(H, S[segOf(b)]), Tw = L ? T : mirT(T);
+    out[el.id] = { o: app(Tw, L ? b.pivot : mv(MIR, b.pivot)), R: Tw.R };
+  }
+  // glenohumeral share: humerus relative to the scapula (rest = 0)
+  const Rgh = mm(tr(TsL.R), mm(Rh, tr(BUILT.Rh0)));
+  const ghAngle = Math.acos(Math.max(-1, Math.min(1, (Rgh[0][0] + Rgh[1][1] + Rgh[2][2] - 1) / 2))) / DEG;
+  const elev = Math.acos(Math.max(-1, Math.min(1, -mv(Rh, SHAFT)[1] / 1))) / DEG;      // humeral elevation from vertical (thorax-free, world)
+  return { els: out, input: v, q, GH: L ? GH : mv(MIR, GH), H: L ? H : mirT(H), ghAngle, elevation: elev };
+}
+// attachment frame for hand-held equipment (bars, dumbbells): grip centre on the palmar side of the metacarpal heads, axis across them
+function gripFrame(els, side) {
+  const E = Object.fromEntries(els.map((e) => [e.id, e])), w = (id, pA) => { const e = E[`${id}_${side}`], b = BONE[id], l = sub(pA, b.pivot); return C.toWorld(e, side === "L" ? l : [-l[0], l[1], l[2]]); };
+  const h2 = w("MC2", DG[2].mcp), h5 = w("MC5", DG[5].mcp), c3 = w("MC3", DG[3].mcp), n = w("MC3", add(DG[3].mcp, mul(DG[3].n, 20)));
+  return { parent: `MC3_${side}`, o: lerp(c3, n, 1), axis: nrm(sub(h5, h2)), palmar: nrm(sub(n, c3)) };
+}
+
+const API = { P, ARM, ROM, REFS, REST, KEY, DG, BONES, BONE, build, compile, poseArm, solveInput, jointAngles, chainT, limits, rhythm, ZERO_ARM, armZero, gripFrame, humerusR, CMC1, shapeOf, lim };
+if (NODE) module.exports = API;
+else root.ArmCore = API;
+})(typeof self !== "undefined" ? self : this);
+
+</script>
 <script id="thorax-rig-src">
 // Thorax rig: rib cage and clavicles on top of the approved spinal rig (spine-rig is used unchanged).
 //
@@ -2510,6 +3072,7 @@ const Th = NODE ? require("./thorax-core.js") : root.ThoraxCore;
 const SR = NODE ? require("./spine-rig.js") : root.SpineRig;
 const Sh = NODE ? require("./shoulder-core.js") : root.ShoulderCore;
 const Pv = NODE ? require("./pelvis-core.js") : root.PelvisCore;
+const Ar = NODE ? require("./arm-core.js") : root.ArmCore;
 const ROM = NODE ? require("./spine-rom.js") : root.SpineROM;
 const DEG = Math.PI / 180;
 
@@ -2567,8 +3130,8 @@ function solveLin(A, b) {   // Gaussian elimination with partial pivoting
 
 // ---------- skeleton = spine + thorax ----------
 function buildSkeleton() {
-  const spine = C.build(), thorax = Th.build(spine), shoulder = Sh.build(spine, thorax), pelvis = Pv.build(spine);
-  return { spine, thorax, shoulder, pelvis, els: [...spine.els, ...thorax.els, ...shoulder.els, ...pelvis.els], nSpine: spine.els.length };
+  const spine = C.build(), thorax = Th.build(spine), shoulder = Sh.build(spine, thorax), pelvis = Pv.build(spine), arm = Ar.build(spine, thorax, shoulder);
+  return { spine, thorax, shoulder, pelvis, arm, els: [...spine.els, ...thorax.els, ...shoulder.els, ...pelvis.els, ...arm.els], nSpine: spine.els.length };
 }
 function makeRig(sk) {
   const spineRig = SR.makeRig(sk.spine);
@@ -2592,16 +3155,26 @@ function makeRig(sk) {
 const SC = ROM.SC, ST = ROM.ST, K = ROM.SETTINGS.conservative;
 const clavLimits = () => ({ elev: [-SC.depression * K, SC.elevation * K], prot: [-SC.retraction * K, SC.protraction * K], rot: [0, SC.posteriorRotation * K],
   up: [-ST.downwardRotation * K, ST.upwardRotation * K] });
+// Raised-arm girdle mode (arm elevation > 0). Arm elevation uses the girdle further than the girdle controls alone:
+// upward rotation may reach 85 % of the with-arm range (ST.withArm, Ludewig 2009 / McClure 2001), and the clavicle may use
+// its full referenced sternoclavicular retraction (22.5°) and posterior rotation (27.5°, Neumann), as it does in vivo
+// during elevation (Ludewig 2009: retraction ≈ 15–20°, posterior rotation ≈ 30°). Clavicle retraction becomes a solved
+// unknown so the scapula can turn up while its medial border keeps gliding on the ribs; clavicle elevation is held close
+// to the rhythm (in vivo ≈ 10°). The AC range (ST.acRange) and every girdle-only behaviour are unchanged.
+const ARM_GIRDLE = { up: ST.withArm * K, retraction: SC.retraction, posteriorRotation: SC.posteriorRotation, elevWeight: 1.5, protWeight: 0.05, contactWeight: 4 };
+const armMode = (q) => !!(q && q.arm && q.arm.elevation > 0);
 // pose.clavicle[side] = { elev, prot, up }: the shoulder-girdle controls of one side. elev / prot drive the clavicle at the
 // sternoclavicular joint; up is scapular upward rotation. The clavicle's axial rotation and the scapula's tilt and
 // internal rotation are solved (rot, if present in older poses, is ignored).
 const ZERO_CLAV = () => ({ L: { elev: 0, prot: 0, up: 0 }, R: { elev: 0, prot: 0, up: 0 } });
 const clavZero = (p) => !p || !p.clavicle || ["L", "R"].every((s) => !p.clavicle[s] || Object.values(p.clavicle[s]).every((v) => !v));
-const isZero = (p) => SR.isZero(p) && clavZero(p);
+const ZERO_ARMS = () => ({ L: Ar.ZERO_ARM(), R: Ar.ZERO_ARM() });
+const armsZero = (p) => !p || !p.arm || ["L", "R"].every((s) => Ar.armZero(p.arm[s]));
+const isZero = (p) => SR.isZero(p) && clavZero(p) && armsZero(p);
 // pose.root = whole pelvis (tilt, obliquity, rotation about the hip axis: spine, sacrum and both hip bones together, applied
 // once at the root) + the small relative movements at the pelvic joints: nutation (sacrum against both hip bones) and
 // counter (antagonistic rotation of the hip bones against the sacrum, + = left hip bone posterior).
-const ZERO = () => { const z = { ...SR.ZERO(), clavicle: ZERO_CLAV() }; z.root = { ...z.root, nutation: 0, counter: 0 }; return z; };
+const ZERO = () => { const z = { ...SR.ZERO(), clavicle: ZERO_CLAV(), arm: ZERO_ARMS() }; z.root = { ...z.root, nutation: 0, counter: 0 }; return z; };
 const pelvisLimits = () => ({ tilt: ROM.SETTINGS.root.tilt, obliquity: ROM.SETTINGS.root.obliquity, rotation: ROM.SETTINGS.root.rotation, nutation: Pv.ROM.nutation, counter: Pv.ROM.counter });
 // halfway between two rigid transforms (joint cartilage that belongs to both bones)
 function halfway(A, B, p) {
@@ -2618,7 +3191,8 @@ function attachments(els) {
   for (const s of ["L", "R"]) {
     const h = E[`HIP_${s}`], R = Rof(h), mirN = s === "L" ? Pv.ACET_N : [-Pv.ACET_N[0], Pv.ACET_N[1], Pv.ACET_N[2]];
     out[`HIP_${s}`] = { parent: h.id, child: `FEMUR_${s} (not built)`, o: h.o.slice(), axis: mv(R, mirN), x: mv(R, [1, 0, 0]), y: mv(R, [0, 1, 0]), z: mv(R, [0, 0, 1]), radius: Pv.PELVIS.socketR };
-    const sc = E[`SCAP_${s}`]; if (sc) { const Rs = Rof(sc); out[`SHOULDER_${s}`] = { parent: sc.id, child: `HUMERUS_${s} (not built)`, o: W(sc, sc.glenoid.c), axis: mv(Rs, sc.glenoid.n) }; }
+    const sc = E[`SCAP_${s}`]; if (sc) { const Rs = Rof(sc); out[`SHOULDER_${s}`] = { parent: sc.id, child: E[`HUMERUS_${s}`] ? `HUMERUS_${s}` : `HUMERUS_${s} (not built)`, o: W(sc, sc.glenoid.c), axis: mv(Rs, sc.glenoid.n) }; }
+    if (E[`MC3_${s}`]) out[`HAND_${s}`] = { ...Ar.gripFrame(els, s), child: "hand-held equipment (bar, dumbbell): grip centre and bar axis" };
   }
   const c1 = E.C1; if (c1) { const R = Rof(c1); out.HEAD = { parent: "C1", child: "SKULL (not built): occipital condyles on the atlas", o: W(c1, [0, c1.hc / 2, 0]), y: mv(R, [0, 1, 0]), z: mv(R, [0, 0, 1]) }; }
   const hy = E.HYOID; if (hy) out.HYOID = { parent: "none (suspended)", follows: hy.follows, o: hy.o.slice() };
@@ -2628,11 +3202,18 @@ function attachments(els) {
 // sternoclavicular rotation (left side; the right side is mirrored) about the joint centre
 // combined motions share one envelope (as in the spinal rig): |(e, p, r) / limits|_2 <= 1
 function clavSolve(a) {
+  if (a && a.raw) return { elev: a.elev, prot: a.prot, up: a.up, envelope: 0, scaled: false, arm: a.arm || null };
   const lim = clavLimits(), cl = (v, r) => Math.max(r[0], Math.min(r[1], v || 0));
+  // arm elevation adds the scapulohumeral rhythm to the user's girdle input (raised-arm mode, ARM_GIRDLE above): upward
+  // rotation up to 85 % of ST.withArm, clavicle elevation and retraction as rhythm targets that the girdle solver may
+  // leave (retraction up to the full referenced range). Without arm elevation nothing changes.
+  const nE = (x) => x / (x >= 0 ? lim.elev[1] : -lim.elev[0]), nP = (x) => x / (x >= 0 ? lim.prot[1] : -lim.prot[0]), nU = (x) => x / (x >= 0 ? lim.up[1] : -lim.up[0]);
   let e = cl(a.elev, lim.elev), p = cl(a.prot, lim.prot), u = cl(a.up, lim.up);
-  const n = Math.hypot(e / (e >= 0 ? lim.elev[1] : -lim.elev[0]), p / (p >= 0 ? lim.prot[1] : -lim.prot[0]), u / (u >= 0 ? lim.up[1] : -lim.up[0]));
+  const n = Math.hypot(nE(e), nP(p), nU(u));
   if (n > 1) { e /= n; p /= n; u /= n; }
-  return { elev: e, prot: p, up: u, envelope: n, scaled: n > 1 };
+  const r = a.arm;
+  if (r && r.elevation > 0) { u = cl(u + r.up, [lim.up[0], ARM_GIRDLE.up]); e = cl(e + r.elev, lim.elev); p = cl(p + r.prot, [-ARM_GIRDLE.retraction, lim.prot[1]]); }
+  return { elev: e, prot: p, up: u, envelope: n, scaled: n > 1, arm: r || null };
 }
 // sternoclavicular rotation for given angles (left side; right mirrored): axial (posterior) rotation about the clavicle's
 // rest axis, then elevation about the AP axis, then protraction about the vertical axis
@@ -2692,15 +3273,15 @@ function solveShoulderL(rig, Tst, ribsT, input) {
   // continuation: large inputs are approached in steps from rest, each step starting from the previous solution,
   // so the solver follows the gliding path instead of jumping to a distant (unnatural) solution
   const q0 = clavSolve(input || {}), N = Math.max(1, Math.ceil(Math.max(Math.abs(q0.elev) / 8, Math.abs(q0.prot) / 6, Math.abs(q0.up) / 6)));
-  let x = [0, 0, 0, 0, 0], res = null;
-  for (let s = 1; s <= N; s++) { res = solveShoulderStep(rig, "L", Tst, ribsT, { elev: q0.elev * s / N, prot: q0.prot * s / N, up: q0.up * s / N }, x); x = res.x; }
+  let x = armMode(q0) ? [0, 0, 0, 0, 0, 0] : [0, 0, 0, 0, 0], res = null;
+  for (let s = 1; s <= N; s++) { res = solveShoulderStep(rig, "L", Tst, ribsT, { raw: true, arm: q0.arm, elev: q0.elev * s / N, prot: q0.prot * s / N, up: q0.up * s / N }, x); x = res.x; }
   res.input = q0; return res;
 }
 function solveShoulderStep(rig, side, Tst, ribsT, input, x0) {
   const S = rig.shoulder[side], clav = S.clav, q = clavSolve(input || {}), lim = clavLimits();
-  const glide = rig.sk.shoulder.glide, Rn = (x) => x * DEG;
+  const glide = rig.sk.shoulder.glide, Rn = (x) => x * DEG, AM = armMode(q);
   const pose = (x) => {
-    const Tc = comp(Tst, about(clavRaw(side, q.elev + x[0], q.prot, x[1], clav.joint.axis), clav.joint.pivot));
+    const Tc = comp(Tst, about(clavRaw(side, q.elev + x[0], q.prot + (x[5] || 0), x[1], clav.joint.axis), clav.joint.pivot));
     const Ts = comp(Tc, about(rotvec([Rn(x[2]), Rn(x[3]), Rn(x[4])]), S.J));
     return { Tc, Ts };
   };
@@ -2712,14 +3293,16 @@ function solveShoulderStep(rig, side, Tst, ribsT, input, x0) {
     let acMin = 1e9; const iTs = inv(Ts);
     for (const p of S.acPts) { const w = app(iTs, app(Tc, p)), l = C.toLocal(S.scap, w), d = S.sc.sdf(l[0], l[1], l[2]); if (d < acMin) acMin = d; }
     r.push(acMin < 0.5 ? 4 * (0.5 - acMin) : acMin > 3 ? 2 * (acMin - 3) : 0);
-    S.contacts.forEach((p, i) => r.push(2 * (glide(side, app(Ts, p), ribsT) - S.g0[i])));
+    S.contacts.forEach((p, i) => r.push((AM ? ARM_GIRDLE.contactWeight : 2) * (glide(side, app(Ts, p), ribsT) - S.g0[i])));
     S.extra.forEach((p, i) => { const g = glide(side, app(Ts, p), ribsT), m = Math.min(soft, S.gx[i]); r.push(g < m ? 3 * (m - g) : 0); });
     if (urTarget != null) r.push(1.5 * (angleSet(side, wl(Ts), Tst).ur - urTarget));
     const e = q.elev + x[0], over = (v, a, b) => (v < a ? a - v : v > b ? v - b : 0);
     // clavicle elevation follows the user exactly unless upward rotation asks for more; the clavicle's axial rotation and
-    // the AC rotations are kept as small as the gliding allows
-    r.push((urTarget == null ? 5 : 0.12) * x[0], 0.04 * x[1], 0.08 * x[2], 0.08 * x[3], 0.08 * x[4]);
-    r.push(4 * over(e, lim.elev[0], lim.elev[1]), 4 * over(x[1], -5, lim.rot[1]), 10 * over(Math.hypot(x[2], x[3], x[4]), 0, ST.acRange));
+    // the AC rotations are kept as small as the gliding allows. Raised-arm mode: elevation stays nearer the rhythm, the
+    // clavicle may retract (x[5]) and rotate posteriorly through its full referenced ranges.
+    r.push((urTarget == null ? 5 : AM ? ARM_GIRDLE.elevWeight : 0.12) * x[0], 0.04 * x[1], 0.08 * x[2], 0.08 * x[3], 0.08 * x[4]);
+    r.push(4 * over(e, lim.elev[0], lim.elev[1]), (AM ? 12 : 4) * over(x[1], -5, AM ? ARM_GIRDLE.posteriorRotation : lim.rot[1]), 10 * over(Math.hypot(x[2], x[3], x[4]), 0, ST.acRange));
+    if (AM) r.push(ARM_GIRDLE.protWeight * (x[5] || 0), 12 * over(q.prot + (x[5] || 0), -ARM_GIRDLE.retraction, lim.prot[1]));
     return r;
   };
   const lm = (x0, urTarget) => {
@@ -2743,9 +3326,12 @@ function solveShoulderStep(rig, side, Tst, ribsT, input, x0) {
   let sol = lm(Math.abs(q.up) > 1e-9 ? [x0[0] * 0, 0, 0, 0, 0] : x0, null);
   const natural = angleSet(side, wl(pose(sol.x).Ts), Tst).ur;
   if (Math.abs(q.up) > 1e-9) sol = lm(x0, natural + q.up);
+  // raised-arm mode: the gliding problem has several local solutions; also start from an elevated, retracted, posteriorly
+  // rotated clavicle with a neutral AC joint and keep the better one (tested against three other starts: same results)
+  if (AM && Math.abs(q.up) > 1e-9) { const t = lm([10, 20, 0, 0, 0, -15], natural + q.up); if (t.f < sol.f) sol = t; }
   const { Tc, Ts } = pose(sol.x), ang = angleSet(side, wl(Ts), Tst);
   const gaps = [...S.contacts, ...S.extra].map((p) => glide(side, app(Ts, p), ribsT));
-  return { Tc, Ts, x: sol.x, input: q, angles: ang, rest: S.rest, natural, minGap: Math.min(...gaps), contactGap: gaps.slice(0, 2), clavicle: { elev: q.elev + sol.x[0], prot: q.prot, rot: sol.x[1] },
+  return { Tc, Ts, x: sol.x, input: q, angles: ang, rest: S.rest, natural, minGap: Math.min(...gaps), contactGap: gaps.slice(0, 2), clavicle: { elev: q.elev + sol.x[0], prot: q.prot + (sol.x[5] || 0), rot: sol.x[1] },
     ac: Math.hypot(sol.x[2], sol.x[3], sol.x[4]), residual: Math.sqrt(sol.f) };
 }
 
@@ -2820,7 +3406,12 @@ function posedModel(rig, restComps, pose) {
   const geo = Th.cartilageGeometry(rig.ribEl, rig.ccDefs, sol);
   const clav = (pose.clavicle) || ZERO_CLAV();
   const clavT = {}, girdle = {};
-  for (const side of ["L", "R"]) girdle[side] = solveShoulder(rig, side, sol.sternum, sol.ribs, clav[side]);
+  const arms = pose.arm || ZERO_ARMS(), armIn = {}, armOut = {};
+  for (const side of ["L", "R"]) {
+    armIn[side] = Ar.solveInput(arms[side]);
+    girdle[side] = solveShoulder(rig, side, sol.sternum, sol.ribs, { ...(clav[side] || {}), arm: Ar.rhythm(armIn[side]) });
+    armOut[side] = Ar.poseArm(rig.els, side, girdle[side].Ts, sol.sternum, arms[side]);
+  }
   for (let k = nS; k < rig.els.length; k++) {
     const el = rig.els[k];
     if (el.kind === "rib") { const T = sol.ribs[el.id]; els.push({ ...el, R: T.R, o: app(T, el.o), delta: T }); comps.push(restComps[k]); }
@@ -2835,13 +3426,17 @@ function posedModel(rig, restComps, pose) {
       const T = el.kind === "hip" ? hipT[el.side] : el.kind === "hyoid" ? delta[el.follows] || ID()
         : el.joint === "symphysis" ? halfway(hipT.L, hipT.R, el.o) : halfway(Ssac, hipT[el.side], el.o);
       els.push({ ...el, R: mm(T.R, el.R), o: app(T, el.o), delta: T }); comps.push(restComps[k]);
+    } else if (el.kind === "arm") {
+      const a = armOut[el.side].els[el.id], Rd = mm(a.R, tr(el.R));
+      els.push({ ...el, R: a.R, o: a.o, delta: { R: Rd, t: sub(a.o, mv(Rd, el.o)) } }); comps.push(restComps[k]);
     } else if (el.kind === "cartilage") {
       const g = geo[el.id], pel = { ...el, o: g.nodes[0].p.slice(), geo: g, R: undefined, psi: 0, stretch: g.arc / el.restArc, chordRatio: g.chord / el.restLen };
       els.push(pel); comps.push(C.compile(pel));
     }
   }
   const pelvis = { whole: { tilt: rp.tilt || 0, obliquity: rp.obliquity || 0, rotation: rp.rotation || 0 }, nutation: nut, counter: ctr };
-  return { els, comps, solved: sp.solved, neutral: false, girdle, pelvis, attach: attachments(els), thorax: { theta: sol.theta, residual: sol.residual, sternum: sol.sternum, clavicles: clavT,
+  const arm = Object.fromEntries(["L", "R"].map((s) => [s, { input: armOut[s].input, q: armOut[s].q, ghAngle: armOut[s].ghAngle, elevation: armOut[s].elevation, GH: armOut[s].GH }]));
+  return { els, comps, solved: sp.solved, neutral: false, girdle, pelvis, arm, attach: attachments(els), thorax: { theta: sol.theta, residual: sol.residual, sternum: sol.sternum, clavicles: clavT,
     stretch: Object.fromEntries(rig.ccs.map((c) => [c.id, geo[c.id].arc / c.restArc])),
     chord: Object.fromEntries(rig.ccs.map((c) => [c.id, geo[c.id].chord / c.restLen])) } };
 }
@@ -2859,12 +3454,25 @@ function demoPoses() {
   // so the trunk above stays upright (exactly: lumbar flexion = −tilt keeps T12 level). Pelvic-joint motion stays zero.
   const pt = (id, name, t) => { const p = ZERO(); p.root.tilt = t; p.lumbar.fe = -t; return { id, name, pose: p }; };
   D.push(pt("pelvic-tilt-anterior", "Pelvic tilt forward", 10), pt("pelvic-tilt-posterior", "Pelvic tilt back", -10));
-  D.forEach((d) => { d.pose.root = { nutation: 0, counter: 0, ...d.pose.root }; });
+  // arms and hands: both sides together; controls are changes from relaxed standing (limits in Ar.limits)
+  const AL = Ar.limits(), RS = Ar.REST, arms = (o) => ({ L: { ...Ar.ZERO_ARM(), ...o }, R: { ...Ar.ZERO_ARM(), ...o } });
+  const ap = (id, name, o) => { const p = ZERO(); p.arm = arms(o); D.push({ id, name, pose: p }); };
+  const straight = { elbow: -RS.elbow, wflex: -RS.wflex, wdev: -RS.wdev, curl: -0.4 };
+  ap("arms-forward", "Arms forward", { flex: 90 - RS.shoulder.flex, rot: -RS.shoulder.ir, ...straight });
+  ap("arms-sideways", "Arms out to the sides", { abd: 90 - RS.shoulder.abd, rot: -RS.shoulder.ir, pron: 60, ...straight });
+  // overhead: the largest flexion that, with the rotation back to neutral, stays inside the shoulder envelope
+  ap("arms-overhead", "Arms overhead", { flex: Math.floor(AL.flex[1] * Math.sqrt(1 - (RS.shoulder.ir / AL.rot[0]) ** 2)), rot: -RS.shoulder.ir, ...straight });
+  ap("elbow-curl", "Elbow curl", { rot: -RS.shoulder.ir + 8, elbow: r1(AL.elbow[1]), pron: r1(AL.pron[0]), curl: 0.75, thumb: 0.4 });
+  ap("palms-up", "Palms up", { elbow: 90 - RS.elbow, rot: -RS.shoulder.ir, pron: r1(AL.pron[0]), curl: -0.3 });
+  ap("fist", "Fist", { curl: 1, thumb: 0.85 });
+  ap("open-hand", "Open hand", { curl: -1, spread: 1, thumb: -1 });
+  ap("grip", "Grip", { elbow: 90 - RS.elbow, rot: -RS.shoulder.ir, pron: 50, curl: 0.62, thumb: 0.55 });
+  D.forEach((d) => { d.pose.root = { nutation: 0, counter: 0, ...d.pose.root }; if (!d.pose.arm) d.pose.arm = ZERO_ARMS(); });
   return D;
 }
 // scale every angle of a pose (nested clavicle sides included)
 const scalePose = (p, f) => JSON.parse(JSON.stringify(p), (k, v) => (typeof v === "number" ? v * f : v));
-const API = { demoPoses, scalePose, attachments, pelvisLimits, halfway, buildSkeleton, makeRig, posedModel, solveRibcage, solveShoulder, clavLimits, clavSolve, clavR, clavRaw, ZERO, ZERO_CLAV, isZero, clavZero, kabsch };
+const API = { ZERO_ARMS, armsZero, armLimits: Ar.limits, demoPoses, scalePose, attachments, pelvisLimits, halfway, buildSkeleton, makeRig, posedModel, solveRibcage, solveShoulder, clavLimits, clavSolve, clavR, clavRaw, ZERO, ZERO_CLAV, isZero, clavZero, kabsch };
 if (NODE) module.exports = API;
 else root.ThoraxRig = API;
 })(typeof self !== "undefined" ? self : this);
@@ -3016,8 +3624,26 @@ function merge(parts) {
   return a;
 }
 
-// labels: 0 empty, 1 outline, 2 line, 3 shade, 4 mid, 5 light, 6 hi ; per pixel also obj (element index+1) and part
+// The pixel pass only needs the pixels around the bones: crop to their bounding box (plus a margin wider than any
+// neighbourhood the pass looks at), stylise there, and place the result in the full frame. Identical output.
 function stylise(g, model, st0) {
+  const { W, H, ss } = g, SW = W * ss, M = 4;
+  if (!g.idx.length) return styliseCore(g, model, st0);
+  let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+  for (let q = 0; q < g.idx.length; q++) { const s = g.idx[q], j = (s / SW) | 0, i = s - j * SW, x = (i / ss) | 0, y = (j / ss) | 0;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(W - 1, x1 + M); y1 = Math.min(H - 1, y1 + M);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  if (cw === W && ch === H) return styliseCore(g, model, st0);
+  const idx = new Uint32Array(g.idx.length), CSW = cw * ss;
+  for (let q = 0; q < g.idx.length; q++) { const s = g.idx[q], j = (s / SW) | 0, i = s - j * SW; idx[q] = (j - y0 * ss) * CSW + (i - x0 * ss); }
+  const c = styliseCore({ ...g, W: cw, H: ch, idx }, model, st0), n = W * H;
+  const lab = new Uint8Array(n), obj = new Uint8Array(n), part = new Uint8Array(n);
+  for (let y = 0; y < ch; y++) { const a = y * cw, b = (y + y0) * W + x0; lab.set(c.lab.subarray(a, a + cw), b); obj.set(c.obj.subarray(a, a + cw), b); part.set(c.part.subarray(a, a + cw), b); }
+  return { W, H, lab, obj, part };
+}
+// labels: 0 empty, 1 outline, 2 line, 3 shade, 4 mid, 5 light, 6 hi ; per pixel also obj (element index+1) and part
+function styliseCore(g, model, st0) {
   const st = Object.assign({}, STYLE, st0 || {});
   const { W, H, ss } = g, SW = W * ss, n = W * H;
   const th = (st.lightDir * Math.PI) / 180, ph = (st.lightFront * Math.PI) / 180;
@@ -3072,7 +3698,7 @@ function stylise(g, model, st0) {
   }
   // separate bones that touch without a depth jump (clavicle on the manubrium, rib head on its vertebra): a joint line,
   // drawn on the farther of the two. Applies to skeletal elements added after the spine; spine-only pairs are unchanged.
-  const THX = { rib: 1, sternum: 1, clavicle: 1, scapula: 1, hip: 1, hyoid: 1 }, SOFT = { cartilage: 1, disc: 1, joint: 1 };
+  const THX = { rib: 1, sternum: 1, clavicle: 1, scapula: 1, hip: 1, hyoid: 1, arm: 1 }, SOFT = { cartilage: 1, disc: 1, joint: 1 };
   const joint = (p, q) => { const a = model.els[objOf[p] - 1], b = model.els[objOf[q] - 1];
     return a && b && a !== b && (THX[a.kind] || THX[b.kind]) && !SOFT[a.kind] && !SOFT[b.kind] && depth[q] <= depth[p]; };
   let lab = new Uint8Array(n);
@@ -3127,7 +3753,9 @@ const VIEWS = [
   { id: "back", name: "Back", yaw: 180 }, { id: "back-left", name: "Back 3/4 left", yaw: 225 },
   { id: "left", name: "Left side", yaw: 270 }, { id: "front-left", name: "Front 3/4 left", yaw: 315 },
 ];
-const FRAME = { W: 1040, H: 1040, mm: 1, pivot: [0, 1302, -25] };   // room for the full range of motion at a constant scale
+// Full-figure frame at a constant scale: floor (y −50) to overhead reach (y 2350), arms outstretched (x ±1000).
+// Until the arm stage the frame was 1040 × 1040 px with pivot (0, 1302, −25); the scale (1 mm/px) is unchanged.
+const FRAME = { W: 2000, H: 2400, mm: 1, pivot: [0, 1150, -25] };
 
 function project(p, view) {
   const Rv = rotView(view.yaw, view.pitch || 0), d = [p[0] - view.pivot[0], p[1] - view.pivot[1], p[2] - view.pivot[2]];
@@ -3146,7 +3774,7 @@ else root.SpineRender = API;
 // Every view is the same anatomy model (spine-core + thorax-core) through the same pixel-art renderer (spine-render).
 (() => {
 const $ = (id) => document.getElementById(id);
-const C = window.SpineCore, R = window.SpineRender, TR = window.ThoraxRig, SR = window.SpineRig, ROM = window.SpineROM, PV = window.PelvisCore;
+const C = window.SpineCore, R = window.SpineRender, TR = window.ThoraxRig, SR = window.SpineRig, ROM = window.SpineROM, PV = window.PelvisCore, AR = window.ArmCore;
 
 // ---------- constants ----------
 const TABS = [
@@ -3173,18 +3801,24 @@ const PART_COLORS = { 1: "#d9a441", 2: "#5aa6c9", 3: "#8b7fd1", 4: "#5fb38a", 5:
   31: "#7c9cd9", 32: "#5fb38a", 33: "#d9a441", 34: "#e0605a", 35: "#c98b5a", 36: "#a87fc9", 37: "#59b7c9", 38: "#6fcf9a", 39: "#e89a4f", 40: "#c9c25a", 41: "#d9708a", 42: "#8b7fd1",
   43: "#e0605a", 44: "#e89a4f", 45: "#5aa6c9", 46: "#7c9cd9", 47: "#5fb38a", 48: "#c98b5a", 49: "#d9a441", 50: "#c9c25a", 51: "#8b7fd1", 52: "#59b7c9",
   53: "#d9708a", 54: "#6fcf9a", 55: "#a87fc9", 56: "#b59a72", 57: "#e3b98f", 58: "#c7a5c9", 59: "#cfd8d4", 60: "#a7b2b0", 61: "#d9a441", 62: "#5aa6c9", 63: "#e0605a" };
+// arm and hand parts (64–100): the same distinct hues in turn, so neighbouring parts differ
+{ const H = ["#d9a441", "#5aa6c9", "#8b7fd1", "#5fb38a", "#d9708a", "#c98b5a", "#7c9cd9", "#e0605a", "#59b7c9", "#a87fc9", "#c9c25a", "#6fcf9a", "#e89a4f"];
+  for (let k = 64; k <= 100; k++) PART_COLORS[k] = H[(k - 64) % H.length]; }
 const REGION_COLORS = { cervical: "#d9a441", thoracic: "#5aa6c9", lumbar: "#8b7fd1", sacral: "#5fb38a", coccygeal: "#d9708a", disc: "#a7b2b0",
-  ribcage: "#e3b98f", cartilage: "#cfd8d4", sternum: "#e0605a", clavicle: "#6fcf9a", scapula: "#c9c25a", pelvis: "#d98a5f", joint: "#b9c4c0", hyoid: "#a87fc9" };
-const REGION_NAMES = { cervical: "Cervical", thoracic: "Thoracic", lumbar: "Lumbar", sacral: "Sacral", coccygeal: "Coccygeal", disc: "Discs", ribcage: "Ribs", cartilage: "Costal cartilage", sternum: "Sternum", clavicle: "Clavicles", scapula: "Scapulae", pelvis: "Hip bones", joint: "Pelvic joints", hyoid: "Hyoid" };
+  ribcage: "#e3b98f", cartilage: "#cfd8d4", sternum: "#e0605a", clavicle: "#6fcf9a", scapula: "#c9c25a", pelvis: "#d98a5f", joint: "#b9c4c0", hyoid: "#a87fc9",
+  humerus: "#7c9cd9", forearm: "#59b7c9", carpus: "#e89a4f", hand: "#d9708a", fingers: "#5fb38a" };
+const REGION_NAMES = { cervical: "Cervical", thoracic: "Thoracic", lumbar: "Lumbar", sacral: "Sacral", coccygeal: "Coccygeal", disc: "Discs", ribcage: "Ribs", cartilage: "Costal cartilage", sternum: "Sternum", clavicle: "Clavicles", scapula: "Scapulae", pelvis: "Hip bones", joint: "Pelvic joints", hyoid: "Hyoid", humerus: "Humeri", forearm: "Radius and ulna", carpus: "Carpal bones", hand: "Metacarpals", fingers: "Phalanges and sesamoids" };
 const DEMO_NAMES = { neutral: "Neutral", flexion: "Bend forward", extension: "Bend back", "bend-left": "Side bend left", "bend-right": "Side bend right",
   "rotate-left": "Twist left", "rotate-right": "Twist right", combined: "Combined", shrug: "Shrug", "shoulders-back": "Shoulder blades back",
   "reach-forward": "Reach forward", "upward-rotation": "Upward rotation",
-  "pelvic-tilt-anterior": "Pelvic tilt forward", "pelvic-tilt-posterior": "Pelvic tilt back" };
-const REGIONS = [["cervical", "Neck"], ["thoracic", "Upper back"], ["lumbar", "Lower back"], ["clavicle", "Shoulders"], ["pelvis", "Pelvis"]];
+  "pelvic-tilt-anterior": "Pelvic tilt forward", "pelvic-tilt-posterior": "Pelvic tilt back",
+  "arms-forward": "Arms forward", "arms-sideways": "Arms to the sides", "arms-overhead": "Arms overhead", "elbow-curl": "Elbow curl", "palms-up": "Palms up",
+  fist: "Fist", "open-hand": "Open hand", grip: "Grip" };
+const REGIONS = [["cervical", "Neck"], ["thoracic", "Upper back"], ["lumbar", "Lower back"], ["clavicle", "Shoulders"], ["pelvis", "Pelvis"], ["arm", "Arms"], ["hand", "Hands"]];
 const LOOK = { lightDir: 136, lightFront: 32, ambient: 0.16, aoStr: 1, exposure: 1, outline: true, lines: true, gap: 3, rim: true, clusters: true, mm: 1, bg: "neutral",
   bone6: PRESETS["Study bone (approved)"], disc6: R.PALETTES.disc, preset: "Study bone (approved)" };
 const DEFAULTS = { tab: "skeleton", view: "front", side: "R", zoom: "fit", labels: false, guides: false, colorby: "none",
-  layers: { spine: true, ribcage: true, clavicles: true, pelvis: true, hyoid: true }, region: "thoracic", clavLink: true };
+  layers: { spine: true, ribcage: true, clavicles: true, pelvis: true, hyoid: true, arms: true }, region: "thoracic", clavLink: true, armLink: true };
 const KEY = "pixel-character-lab-v2";
 const clone = (o) => JSON.parse(JSON.stringify(o));
 let S = load();
@@ -3200,8 +3834,9 @@ const sk = TR.buildSkeleton();
 const full = { els: sk.els, comps: sk.els.map(C.compile) };
 const rig = TR.makeRig(sk);
 const layerOf = (el) => (["rib", "cartilage", "sternum"].includes(el.kind) ? "ribcage" : el.kind === "clavicle" || el.kind === "scapula" ? "clavicles"
-  : el.kind === "hip" || el.kind === "joint" ? "pelvis" : el.kind === "hyoid" ? "hyoid" : "spine");
-const normPose = (p) => { const z = TR.ZERO(); p = p || {}; for (const k of [...ROM.REGIONS, "root"]) z[k] = { ...z[k], ...(p[k] || {}) }; for (const s of ["L", "R"]) { const c = (p.clavicle || {})[s] || {}; for (const k of ["elev", "prot", "up"]) z.clavicle[s][k] = +c[k] || 0; } return z; };
+  : el.kind === "hip" || el.kind === "joint" ? "pelvis" : el.kind === "hyoid" ? "hyoid" : el.kind === "arm" ? "arms" : "spine");
+const normPose = (p) => { const z = TR.ZERO(); p = p || {}; for (const k of [...ROM.REGIONS, "root"]) z[k] = { ...z[k], ...(p[k] || {}) }; for (const s of ["L", "R"]) { const c = (p.clavicle || {})[s] || {}; for (const k of ["elev", "prot", "up"]) z.clavicle[s][k] = +c[k] || 0;
+  const a = (p.arm || {})[s] || {}; for (const k of Object.keys(z.arm[s])) z.arm[s][k] = +a[k] || 0; } return z; };
 const poseKey = (p) => JSON.stringify(normPose(p));
 S.pose = normPose(S.pose);
 delete S.sacrumFixed;                                    // older saved state: the pelvis is now a region of its own
@@ -3210,14 +3845,14 @@ function posed(pose) {
   const k = poseKey(pose); if (posedCache.has(k)) return posedCache.get(k);
   const m = TR.posedModel(rig, full.comps, normPose(pose)); posedCache.set(k, m); if (posedCache.size > 24) posedCache.delete(posedCache.keys().next().value); return m;
 }
-const modelFor = (pose) => ({ ...posed(pose), frameMM: R.FRAME.W * R.FRAME.mm, pivot: R.FRAME.pivot });
+const modelFor = (pose) => ({ ...posed(pose), frameMM: [R.FRAME.W * R.FRAME.mm, R.FRAME.H * R.FRAME.mm], pivot: R.FRAME.pivot });
 let model = modelFor(S.pose);
 const VIEW = (id) => R.VIEWS.find((v) => v.id === id);
-const viewSpec = (m, id, mm) => { const W = Math.round(m.frameMM / mm); return { yaw: VIEW(id).yaw, pitch: 0, mm, W, H: W, pivot: m.pivot, ss: 3 }; };
+const viewSpec = (m, id, mm) => ({ yaw: VIEW(id).yaw, pitch: 0, mm, W: Math.round(m.frameMM[0] / mm), H: Math.round(m.frameMM[1] / mm), pivot: m.pivot, ss: 3 });
 const visible = () => full.els.map((e, k) => (S.layers[layerOf(e)] ? k : -1)).filter((k) => k >= 0);
 
 // ---------- workers ----------
-const SRC = ["core-src", "rom-src", "rig-src", "thorax-src", "shoulder-src", "pelvis-src", "thorax-rig-src", "render-src"].map((id) => $(id).textContent).join("\n") + `
+const SRC = ["core-src", "rom-src", "rig-src", "thorax-src", "shoulder-src", "pelvis-src", "arm-src", "thorax-rig-src", "render-src"].map((id) => $(id).textContent).join("\n") + `
   let SK = null, FULL = null, RIGW = null;
   function full() { if (!FULL) { SK = ThoraxRig.buildSkeleton(); FULL = { els: SK.els, comps: SK.els.map(SpineCore.compile) }; RIGW = ThoraxRig.makeRig(SK); } return FULL; }
   // per-element cache for the pelvic bones: they do not move in spinal or shoulder poses, so they are not cast again
@@ -3296,7 +3931,7 @@ const ZOOMS = [0.25, 0.33, 0.5, 0.67, 0.75, 1, 2, 3, 4, 6, 8];
 function fitZoom() {
   const vp = $("viewport"), cs = getComputedStyle(vp);
   const aw = vp.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), ah = vp.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
-  const W = st ? st.W : Math.round(R.FRAME.W / S.mm), s = Math.min(aw / W, ah / W);
+  const W = st ? st.W : Math.round(R.FRAME.W / S.mm), H = st ? st.H : Math.round(R.FRAME.H / S.mm), s = Math.min(aw / W, ah / H);
   if (!(s > 0)) return 1;
   return s >= 1 ? Math.floor(s) : s;           // integer above 1× keeps pixels crisp; below 1× the exact fit
 }
@@ -3491,6 +4126,35 @@ function buildRegion() {
     n2.textContent = `Real sacroiliac and symphysis motion is tiny: ±${L.nutation}° nutation, ±${L.counter}° per hip bone (in vivo RSA studies).`;
     ab.appendChild(n2);
     const env = document.createElement("p"); env.className = "hint"; env.id = "env-note"; box.appendChild(env);
+  } else if (S.region === "arm" || S.region === "hand") {
+    const ck = document.createElement("label"); ck.className = "check"; ck.htmlFor = "arm-link";
+    ck.innerHTML = `<input type="checkbox" id="arm-link"> Move both ${S.region === "arm" ? "arms" : "hands"} together`; box.appendChild(ck);
+    const inp = ck.querySelector("input"); inp.checked = S.armLink;
+    inp.addEventListener("change", () => { S.armLink = inp.checked; if (S.armLink) { S.pose.arm.R = { ...S.pose.arm.L }; onPose(); } save(); buildRegion(); });
+    const L = AR.limits(), pct = (v, neg, pos) => (Math.abs(v) < 0.005 ? "rest" : `${Math.round(Math.abs(v) * 100)} % ${v > 0 ? pos : neg}`);
+    const AXES = S.region === "arm" ? [
+      ["flex", "Raise forward / back", ["back", "forward"], (v) => deg(v, "back", "forward", 0)],
+      ["abd", "Raise sideways", ["in", "out"], (v) => deg(v, "in", "out", 0)],
+      ["rot", "Turn the upper arm", ["out", "in"], (v) => deg(v, "outward", "inward", 0)],
+      ["elbow", "Bend the elbow", ["straight", "bent"], (v) => deg(v, "straighter", "more bent", 0)],
+      ["pron", "Turn the forearm", ["palm forward", "palm back"], (v) => deg(v, "palm forward", "palm back", 0)]] : [
+      ["wflex", "Bend the wrist", ["back", "palm side"], (v) => deg(v, "back", "palm side", 0)],
+      ["wdev", "Tilt the wrist", ["thumb side", "little-finger side"], (v) => deg(v, "thumb side", "little-finger side", 0)],
+      ["curl", "Fingers", ["open", "fist"], (v) => pct(v, "open", "to a fist")],
+      ["spread", "Spread the fingers", ["together", "apart"], (v) => pct(v, "together", "apart")],
+      ["thumb", "Thumb", ["out", "across the palm"], (v) => pct(v, "out", "across the palm")]];
+    for (const side of S.armLink ? ["L"] : ["L", "R"]) {
+      if (!S.armLink) { const h = document.createElement("div"); h.className = "sub"; h.textContent = side === "L" ? (S.region === "arm" ? "Left arm" : "Left hand") : (S.region === "arm" ? "Right arm" : "Right hand"); box.appendChild(h); }
+      for (const [ax, label, ends, fmt] of AXES) {
+        const unit = ["curl", "spread", "thumb"].includes(ax);
+        regionSliders.push(slider(box, { id: `a-${side}-${ax}`, label, min: L[ax][0].toFixed(unit ? 2 : 1), max: L[ax][1].toFixed(unit ? 2 : 1), step: unit ? 0.02 : 0.5, ends,
+          get: () => S.pose.arm[side][ax], set: (v) => { S.pose.arm[side][ax] = v; if (S.armLink) S.pose.arm.R[ax] = v; onPose(); }, fmt }));
+      }
+    }
+    const hint = document.createElement("p"); hint.className = "hint";
+    hint.textContent = S.region === "arm" ? "Changes from relaxed standing. Raising the arm also turns the shoulder blade up (scapulohumeral rhythm)." : "Changes from relaxed standing: wrist in degrees; fingers and thumb blend between resting, open and closed hand shapes.";
+    box.appendChild(hint);
+    const env = document.createElement("p"); env.className = "hint"; env.id = "env-note"; box.appendChild(env);
   } else if (S.region !== "clavicle") {
     const r = S.region, l = SR.regionLimits(r);
     regionSliders.push(slider(box, { id: "p-fe", label: "Bend forward / back", min: (-l.ext).toFixed(1), max: l.flex.toFixed(1), ends: ["back", "forward"],
@@ -3534,6 +4198,8 @@ function syncPose() {
   if (env) {
     if (S.region === "pelvis") { const r = S.pose.root, L = TR.pelvisLimits(), e = Math.max(Math.abs(r.tilt) / L.tilt, Math.abs(r.obliquity) / L.obliquity, Math.abs(r.rotation) / L.rotation);
       env.textContent = e ? `Using ${Math.round(e * 100)} % of the pelvis range on the busiest axis.` : ""; }
+    else if (S.region === "arm" || S.region === "hand") { const k = S.region === "arm" ? "shoulder" : "wrist", e = Math.max(...["L", "R"].map((sd) => AR.solveInput(S.pose.arm[sd]).envelope[k]));
+      env.textContent = e ? `Using ${Math.round(Math.min(1, e) * 100)} % of the ${k}'s combined range${e > 1 ? " (scaled back to stay in range)" : ""}.` : ""; }
     else if (S.region === "clavicle") { const q = TR.clavSolve(S.pose.clavicle.L), q2 = TR.clavSolve(S.pose.clavicle.R), e = Math.max(q.envelope, q2.envelope);
       env.textContent = e ? `Using ${Math.round(Math.min(1, e) * 100)} % of the shoulders' combined range${q.scaled || q2.scaled ? " (scaled back to stay in range)" : ""}.` : ""; }
     else { const r = SR.solve(S.pose).regions[S.region]; env.textContent = r.envelope ? `Using ${Math.round(Math.min(1, r.envelope) * 100)} % of this region's combined range${r.scaled ? " (scaled back to stay in range)" : ""}.` : ""; }
@@ -3575,11 +4241,11 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ---------- visibility ----------
-for (const k of ["spine", "ribcage", "clavicles", "pelvis", "hyoid"]) $(`layer-${k}`).addEventListener("change", (e) => { S.layers[k] = e.target.checked; hoverObj = 0; render(); });
+for (const k of ["spine", "ribcage", "clavicles", "pelvis", "hyoid", "arms"]) $(`layer-${k}`).addEventListener("change", (e) => { S.layers[k] = e.target.checked; hoverObj = 0; render(); });
 for (const k of ["labels", "guides"]) $(k).addEventListener("change", (e) => { S[k] = e.target.checked; save(); syncExportNote(); draw(); });
 seg("colorby", [["none", "Off"], ["part", "Anatomy"], ["region", "Region"]], () => S.colorby, (v) => { S.colorby = v; save(); syncVis(); draw(); });
 function syncVis() {
-  for (const k of ["spine", "ribcage", "clavicles", "pelvis", "hyoid"]) $(`layer-${k}`).checked = S.layers[k];
+  for (const k of ["spine", "ribcage", "clavicles", "pelvis", "hyoid", "arms"]) $(`layer-${k}`).checked = S.layers[k];
   $("labels").checked = S.labels; $("guides").checked = S.guides; $("colorby")._sync();
   const lg = $("legend");
   if (S.colorby === "none") lg.hidden = true;
@@ -3636,7 +4302,8 @@ function syncLook() {
 function updateTech() {
   const sol = SR.solve(S.pose), pc = (e) => (e ? `${Math.round(Math.min(1, e) * 100)} %${e > 1 ? " (scaled)" : ""}` : "0 %");
   const q = ["L", "R"].map((s) => TR.clavSolve(S.pose.clavicle[s]));
-  $("envelopes").innerHTML = [["Neck", sol.regions.cervical.envelope], ["Upper back", sol.regions.thoracic.envelope], ["Lower back", sol.regions.lumbar.envelope], ["Shoulder left", q[0].envelope], ["Shoulder right", q[1].envelope]]
+  $("envelopes").innerHTML = [["Neck", sol.regions.cervical.envelope], ["Upper back", sol.regions.thoracic.envelope], ["Lower back", sol.regions.lumbar.envelope], ["Shoulder left", q[0].envelope], ["Shoulder right", q[1].envelope],
+    ...["L", "R"].flatMap((sd) => { const v = AR.solveInput(S.pose.arm[sd]); return [[`Arm ${sd === "L" ? "left" : "right"}`, v.envelope.shoulder], [`Wrist ${sd === "L" ? "left" : "right"}`, v.envelope.wrist]]; })]
     .map(([n, e]) => `<dt>${n}</dt><dd>${pc(e)}</dd>`).join("");
   const th = model.thorax;
   if (!th) $("ribcage").innerHTML = `<dt>State</dt><dd>at rest</dd>`;
@@ -3659,6 +4326,11 @@ function updateTech() {
     <dt>Sacroiliac joint space</dt><dd>${PV.PELVIS.siGap.toFixed(1)} mm</dd><dt>Interpubic gap</dt><dd>${(2 * PV.PELVIS.symphysisX).toFixed(1)} mm</dd>
     <dt>Hip joint centres (future femurs)</dt><dd>${Math.hypot(...at.HIP_L.o.map((v, i) => v - at.HIP_R.o[i])).toFixed(0)} mm apart · socket Ø ${(2 * PV.PELVIS.socketR).toFixed(0)} mm</dd>
     <dt>Acetabulum inclination · anteversion</dt><dd>${PV.PELVIS.inclination}° · ${PV.PELVIS.anteversion}°</dd>`;
+  const am = model.arm, f0 = (v) => v.toFixed(0) + "°", RS = AR.REST;
+  $("arm-info").innerHTML = am ? [["Arm raised from vertical", (a) => f0(a.elevation)], ["Glenohumeral share (humerus on scapula)", (a) => f0(a.ghAngle)],
+    ["Elbow flexion", (a) => f0(a.q.elbow)], ["Forearm (0 = thumb forward, + pronation)", (a) => f0(a.q.pron)], ["Wrist flexion · ulnar deviation", (a) => `${f0(a.q.wflex)} · ${f0(a.q.wdev)}`],
+    ["MCP · PIP · DIP, middle finger", (a) => [a.q.f[3].mcp, a.q.f[3].pip, a.q.f[3].dip].map(f0).join(" · ")]].map(([n, fn]) => `<dt>${n}</dt><dd>${fn(am.L)} / ${fn(am.R)}</dd>`).join("")
+    : `<dt>State</dt><dd>relaxed standing: elbow ${RS.elbow}°, forearm mid-position, wrist ${RS.wflex}° flexed, fingers in the resting cascade</dd>`;
   const rows = ROM.SEGMENTS.map((s) => { const a = sol.segments[s.id], c = Math.max(Math.abs(a.fe) / (a.fe >= 0 ? s.cap.flex : s.cap.ext), Math.abs(a.lb) / s.cap.lb, Math.abs(a.ar) / s.cap.ar);
     return `<tr><td>${s.id}</td><td>${a.fe.toFixed(1)}</td><td>${a.lb.toFixed(1)}</td><td>${a.ar.toFixed(1)}</td><td>${Math.round(c * 100)}%</td></tr>`; }).join("");
   $("seg-table").innerHTML = `<table><tr><th>Segment</th><th>Flex</th><th>Bend L</th><th>Rot L</th><th>of cap</th></tr>${rows}</table>`;
@@ -3666,6 +4338,7 @@ function updateTech() {
   $("model-info").innerHTML = `<dt>Subject</dt><dd>female, 183 cm, 78 kg</dd><dt>Elements</dt><dd>${full.els.length}</dd><dt>Vertebrae, discs</dt><dd>24 + S + Co, ${n("disc")}</dd>
     <dt>Ribs, cartilages</dt><dd>${n("rib")}, ${n("cartilage")}</dd><dt>Sternum, clavicles, scapulae</dt><dd>${n("sternum")}, ${n("clavicle")}, ${n("scapula")}</dd>
     <dt>Hip bones, pelvic joints, hyoid</dt><dd>${n("hip")}, ${n("joint")}, ${n("hyoid")}</dd>
+    <dt>Arm and hand bones</dt><dd>${n("arm")} (per side: humerus, radius, ulna, 8 carpals, 5 metacarpals, 14 phalanges, 2 sesamoids)</dd>
     <dt>Frame</dt><dd>${st ? `${st.W} × ${st.H} px` : ""} at ${S.mm} mm/px</dd>`;
 }
 

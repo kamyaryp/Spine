@@ -143,8 +143,26 @@ function merge(parts) {
   return a;
 }
 
-// labels: 0 empty, 1 outline, 2 line, 3 shade, 4 mid, 5 light, 6 hi ; per pixel also obj (element index+1) and part
+// The pixel pass only needs the pixels around the bones: crop to their bounding box (plus a margin wider than any
+// neighbourhood the pass looks at), stylise there, and place the result in the full frame. Identical output.
 function stylise(g, model, st0) {
+  const { W, H, ss } = g, SW = W * ss, M = 4;
+  if (!g.idx.length) return styliseCore(g, model, st0);
+  let x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1;
+  for (let q = 0; q < g.idx.length; q++) { const s = g.idx[q], j = (s / SW) | 0, i = s - j * SW, x = (i / ss) | 0, y = (j / ss) | 0;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  x0 = Math.max(0, x0 - M); y0 = Math.max(0, y0 - M); x1 = Math.min(W - 1, x1 + M); y1 = Math.min(H - 1, y1 + M);
+  const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  if (cw === W && ch === H) return styliseCore(g, model, st0);
+  const idx = new Uint32Array(g.idx.length), CSW = cw * ss;
+  for (let q = 0; q < g.idx.length; q++) { const s = g.idx[q], j = (s / SW) | 0, i = s - j * SW; idx[q] = (j - y0 * ss) * CSW + (i - x0 * ss); }
+  const c = styliseCore({ ...g, W: cw, H: ch, idx }, model, st0), n = W * H;
+  const lab = new Uint8Array(n), obj = new Uint8Array(n), part = new Uint8Array(n);
+  for (let y = 0; y < ch; y++) { const a = y * cw, b = (y + y0) * W + x0; lab.set(c.lab.subarray(a, a + cw), b); obj.set(c.obj.subarray(a, a + cw), b); part.set(c.part.subarray(a, a + cw), b); }
+  return { W, H, lab, obj, part };
+}
+// labels: 0 empty, 1 outline, 2 line, 3 shade, 4 mid, 5 light, 6 hi ; per pixel also obj (element index+1) and part
+function styliseCore(g, model, st0) {
   const st = Object.assign({}, STYLE, st0 || {});
   const { W, H, ss } = g, SW = W * ss, n = W * H;
   const th = (st.lightDir * Math.PI) / 180, ph = (st.lightFront * Math.PI) / 180;
@@ -199,7 +217,7 @@ function stylise(g, model, st0) {
   }
   // separate bones that touch without a depth jump (clavicle on the manubrium, rib head on its vertebra): a joint line,
   // drawn on the farther of the two. Applies to skeletal elements added after the spine; spine-only pairs are unchanged.
-  const THX = { rib: 1, sternum: 1, clavicle: 1, scapula: 1, hip: 1, hyoid: 1 }, SOFT = { cartilage: 1, disc: 1, joint: 1 };
+  const THX = { rib: 1, sternum: 1, clavicle: 1, scapula: 1, hip: 1, hyoid: 1, arm: 1 }, SOFT = { cartilage: 1, disc: 1, joint: 1 };
   const joint = (p, q) => { const a = model.els[objOf[p] - 1], b = model.els[objOf[q] - 1];
     return a && b && a !== b && (THX[a.kind] || THX[b.kind]) && !SOFT[a.kind] && !SOFT[b.kind] && depth[q] <= depth[p]; };
   let lab = new Uint8Array(n);
@@ -254,7 +272,9 @@ const VIEWS = [
   { id: "back", name: "Back", yaw: 180 }, { id: "back-left", name: "Back 3/4 left", yaw: 225 },
   { id: "left", name: "Left side", yaw: 270 }, { id: "front-left", name: "Front 3/4 left", yaw: 315 },
 ];
-const FRAME = { W: 1040, H: 1040, mm: 1, pivot: [0, 1302, -25] };   // room for the full range of motion at a constant scale
+// Full-figure frame at a constant scale: floor (y −50) to overhead reach (y 2350), arms outstretched (x ±1000).
+// Until the arm stage the frame was 1040 × 1040 px with pivot (0, 1302, −25); the scale (1 mm/px) is unchanged.
+const FRAME = { W: 2000, H: 2400, mm: 1, pivot: [0, 1150, -25] };
 
 function project(p, view) {
   const Rv = rotView(view.yaw, view.pitch || 0), d = [p[0] - view.pivot[0], p[1] - view.pivot[1], p[2] - view.pivot[2]];
