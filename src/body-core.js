@@ -308,6 +308,12 @@ function table() {
   M("Soleus", "TIBIA_L", [96, 420, -40], "CALCANEUS_L", [84, 40, -56], [28, 36], { u: [0, 0, 1], at: 0.38, hw: 0.27, k: 26, g: "leg" });
   M("Tibialis anterior", "TIBIA_L", [106, 458, 12], "CUN1_L", [82, 118, 28], [12, 14], { at: 0.4, hw: 0.32, k: 22, g: "leg" });
   M("Fibularis longus", "FIBULA_L", [126, 470, -10], "FIBULA_L", [120, 92, -26], [10, 12], { at: 0.42, hw: 0.3, k: 20, g: "leg" });
+  // Ankle down (this line to the toes): shape fitted to the owner's Blender model ("iteration-4-athletic-studio-setup",
+  // object "body", shape only, its rig ignored). Its foot is 239.5 mm long against 278 mm for ours, which is set by the
+  // approved bones and ANSUR foot length, so the reference was scaled ×1.16 along the foot and ×1.13 across, heights kept.
+  // Fit: positions, radii and blend widths of these shapes, minimising the distance to 22,039 reference points with
+  // ≥ 1 mm of skin over every foot bone, the lower leg above 160 mm unchanged and the sole on the floor. Mean gap
+  // 4.4 → 1.8 mm. Three shapes were then widened by hand for cover (medial malleolus, second and little toes).
   K("Achilles tendon", "TIBIA_L", [86.1, 199, -47.3], "CALCANEUS_L", [87.8, 27.3, -56.7], 8.5, 6, { k: 14, g: "leg" });
   K("Ankle", "TIBIA_L", [89.9, 120.2, 2], "CALCANEUS_L", [95.8, 45, 2.4], 27.1, 35.2, { ...BASE, g: "leg" });
   E("Ankle", "TALUS_L", [88.7, 77.9, 24.3], [23.6, 13.7, 36.4], { k: 24.1, g: "leg" });
