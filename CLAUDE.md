@@ -35,7 +35,7 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 
 ## Status
 
-- **Approved:** spine (C1–L5, sacrum, coccyx, 23 discs) and spinal rig; rib cage, costal cartilages, sternum, clavicles.
+- **Approved:** spine (C1–L5, sacrum, coccyx, 23 discs) and spinal rig; rib cage, costal cartilages, sternum, clavicles; body feet (ankle down, fitted to the owner's Blender model).
 - **Delivered, awaiting review:**
   - Scapulae (`src/shoulder-core.js`).
   - Pelvis stage (`src/pelvis-core.js`): both hip bones, sacroiliac joints, pubic symphysis, hyoid.
