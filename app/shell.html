@@ -130,6 +130,8 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
 #seg-table td, #seg-table th { padding: 1px 4px; text-align: right; border-bottom: 1px solid var(--line); }
 #seg-table th { color: var(--muted); font-weight: 500; }
 #seg-table td:first-child, #seg-table th:first-child { text-align: left; }
+.app[data-tab="body"] .sk-only { display: none; }
+.app:not([data-tab="body"]) .body-only { display: none; }
 .notes { margin: 0; padding-left: 16px; color: var(--muted); font-size: 12px; display: grid; gap: 4px; }
 
 .empty { margin: auto; max-width: 420px; padding: 22px 24px; border: 1px dashed var(--line2); border-radius: 8px; color: var(--muted); }
@@ -211,6 +213,7 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
       <details class="sec" id="sec-vis">
         <summary>Visibility</summary>
         <div class="body">
+          <div class="sk-only">
           <label class="check" for="layer-spine"><input type="checkbox" id="layer-spine"> Spine</label>
           <label class="check" for="layer-ribcage"><input type="checkbox" id="layer-ribcage"> Rib cage</label>
           <label class="check" for="layer-clavicles"><input type="checkbox" id="layer-clavicles"> Shoulder girdle (clavicles, scapulae)</label>
@@ -220,6 +223,8 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <label class="check" for="layer-legs"><input type="checkbox" id="layer-legs"> Legs and feet</label>
           <label class="check" for="layer-head"><input type="checkbox" id="layer-head"> Skull, jaw and teeth</label>
           <label class="check" for="labels"><input type="checkbox" id="labels"> Anatomical labels</label>
+          </div>
+          <p class="hint body-only">The body shows the skin surface only. Hover names the muscle or region under the pointer; Anatomy colours each part.</p>
           <label class="check" for="guides"><input type="checkbox" id="guides"> Centre guides</label>
           <div class="sub">Diagnostic colouring</div>
           <div class="seg small" id="colorby" role="group" aria-label="Diagnostic colouring"></div>
@@ -231,10 +236,12 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
         <summary>Appearance</summary>
         <div class="body">
           <div class="sub">Palette</div>
-          <select id="preset" aria-label="Palette preset"></select>
+          <select id="preset" class="sk-only" aria-label="Palette preset"></select>
+          <p class="hint body-only">Skin palette (proposed with the body stage).</p>
           <details class="inner adv"><summary>Custom colours</summary><div>
-            <div class="hint">Bone</div><div class="pal" id="pal-bone"></div>
-            <div class="hint">Discs and cartilage</div><div class="pal" id="pal-disc"></div>
+            <div class="hint sk-only">Bone</div><div class="pal sk-only" id="pal-bone"></div>
+            <div class="hint sk-only">Discs and cartilage</div><div class="pal sk-only" id="pal-disc"></div>
+            <div class="hint body-only">Skin</div><div class="pal body-only" id="pal-skin"></div>
           </div></details>
           <div class="sub">Background</div>
           <div class="seg small" id="bg" role="group" aria-label="Background"></div>
@@ -275,6 +282,8 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
           <div class="sub">Head and jaw</div>
           <dl class="kv" id="head-info"></dl>
           <details class="inner adv"><summary>Segment angles</summary><div><div id="seg-table"></div></div></details>
+          <div class="sub body-only">Body</div>
+          <dl class="kv body-only" id="body-info"></dl>
           <div class="sub">How movement works</div>
           <ul class="notes">
             <li>Each region's angle is spread over its motion segments by measured in vivo shares; no single joint takes a region's range.</li>
@@ -284,7 +293,8 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
             <li>Shoulder controls: raise / lower and forward / back move the clavicle (85 % of sternoclavicular ranges); upward rotation turns the scapula (85 % of the isolated, arm-free range). The clavicle's axial rotation and the scapula's tilt and internal rotation are solved so the scapula stays on the rib cage. One envelope per side.</li>
             <li>The pelvis is the root: tilt, hip hike and turn move both hip bones and the sacrum together about the hip axis, once; the spine's own angles ride on top.</li>
             <li>Pelvic joints move only a little and separately from the whole pelvis: the sacrum may nod ±2° against both hip bones (sacroiliac nutation) and the hip bones may counter-rotate ±0.5° each, shearing the symphysis by up to ≈ 1.5 mm.</li>
-            <li>The hyoid has no bony joint; until the head and neck soft tissue exist it follows C3.</li>
+            <li>The hyoid has no bony joint; it hangs halfway between C3 and the skull.</li>
+            <li>The body is one skin surface on the same rig: the trunk is one smooth piece whose cross-sections ride on the vertebrae and the pelvis, each other shape is fixed to a bone, and a muscle runs from its origin to its insertion, so it lengthens and thins, or shortens and thickens, as the joints move. Shapes blend smoothly into their neighbours; an arm or a leg blends only into the trunk, so limbs never melt into each other.</li>
             <li>Arms hang from the scapulae: the humeral head turns in the glenoid, so the arm follows every girdle and trunk movement. Arm controls are humerothoracic (relative to the chest) and are changes from relaxed standing; flexion and abduction share one envelope with rotation.</li>
             <li>Raising the arm turns the shoulder blade up (scapulohumeral rhythm, ≈ 1 : 2.4): the collarbone moves back and turns on its long axis while the shoulder blade glides on the ribs. It reaches ≈ 22–24° instead of 45–50° in vivo, so the glenohumeral joint takes the rest and raising the arm sideways stops at 110°.</li>
             <li>Elbow, forearm, wrist and finger joints turn about the centres of their joint surfaces; the radius turns about the radial head – ulnar head axis. The wrist moves as one unit about the head of the capitate.</li>
@@ -333,6 +343,9 @@ select { background: var(--raise); border: 1px solid var(--line2); border-radius
 </script>
 <script id="thorax-rig-src">
 /*THORAXRIG*/
+</script>
+<script id="body-src">
+/*BODY*/
 </script>
 <script id="render-src">
 /*RENDER*/

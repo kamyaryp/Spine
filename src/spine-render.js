@@ -6,6 +6,8 @@
 const PALETTES = {
   bone: ["#2b211b", "#5c4a3b", "#8e7860", "#bca98a", "#e0d4b8", "#faf4e3"],
   disc: ["#2b211b", "#4b5157", "#7b878a", "#a7b2b0", "#cdd6d1", "#eef3ee"],
+  // skin (body stage): outline, line, shade, mid, light, highlight; drawn with its own outline tone
+  skin: ["#3b2219", "#6d3f2e", "#a5684f", "#c98d6f", "#e2b294", "#f4d3bb"],
 };
 const STYLE = { lightDir: 136, lightFront: 32, ambient: 0.16, aoStr: 1, exposure: 1, gap: 3, thresholds: [0.22, 0.45, 0.70, 0.92],
   outline: true, lines: true, rim: true, clusters: true };
@@ -233,7 +235,9 @@ function styliseCore(g, model, st0) {
     if (edge && st.outline) lab[p] = 1; else if (inner && st.lines) lab[p] = tone[p] >= 1 ? 2 : 1;
   }
   // foramen walls read as holes: darkest tone
-  for (let p = 0; p < n; p++) if (lab[p] >= 2 && (partOf[p] === 19 || (partOf[p] >= 201 && partOf[p] <= 203) || partOf[p] === 160)) lab[p] = 2;   // foramen walls; sutures, tooth contacts, orbits and nasal cavity (head-core LINE_PARTS)
+  // The body element numbers its parts on its own and names its creases (closed mouth, closed eyelids) in lineParts.
+  for (let p = 0; p < n; p++) { if (lab[p] < 2) continue; const ek = model.els[objOf[p] - 1];
+    if (ek && ek.lineParts ? ek.lineParts[partOf[p]] : (partOf[p] === 19 || (partOf[p] >= 201 && partOf[p] <= 203) || partOf[p] === 160)) lab[p] = 2; }   // foramen walls; sutures, tooth contacts, orbits and nasal cavity (head-core LINE_PARTS)
   // rim light on top edges, step down above bottom edges
   const isEdge = (x, y) => { const v = at(lab, x, y, 0); return v === 1 || v === 0; };
   if (st.rim) { const out = lab.slice();
@@ -255,12 +259,12 @@ function styliseCore(g, model, st0) {
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 function paint(st, model, palettes = PALETTES) {
   const { W, H, lab, obj } = st, rgba = new Uint8ClampedArray(W * H * 4);
-  const pals = { bone: palettes.bone.map(hexRgb), disc: palettes.disc.map(hexRgb) };
+  const pals = { bone: palettes.bone.map(hexRgb), disc: palettes.disc.map(hexRgb), skin: (palettes.skin || PALETTES.skin).map(hexRgb) };
   for (let p = 0; p < W * H; p++) {
     const v = lab[p]; if (!v) continue;
     const el = model.els[obj[p] - 1];
-    const pal = el && (el.kind === "disc" || el.kind === "cartilage" || el.kind === "joint") ? pals.disc : pals.bone;   // cartilage tissue: disc ramp
-    const c = v === 1 ? pals.bone[0] : pal[v - 1];
+    const pal = el && el.kind === "body" ? pals.skin : el && (el.kind === "disc" || el.kind === "cartilage" || el.kind === "joint") ? pals.disc : pals.bone;   // cartilage tissue: disc ramp
+    const c = v === 1 ? (pal === pals.skin ? pal[0] : pals.bone[0]) : pal[v - 1];
     rgba[p * 4] = c[0]; rgba[p * 4 + 1] = c[1]; rgba[p * 4 + 2] = c[2]; rgba[p * 4 + 3] = 255;
   }
   return rgba;

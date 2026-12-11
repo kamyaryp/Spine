@@ -112,4 +112,14 @@ out.head = {
   teeth: [...Hd.UT, ...Hd.LT].map((t) => ({ name: S.PART_NAMES[t.part], tipH: r1v(t.tip) })),
   demos: TR.demoPoses().filter((d) => d.pose.head && !Hd.headZero(d.pose.head)),
 };
+// body: the skin surface bound to the bones (body-local part numbers)
+const BD = require("../src/body-core.js"), bdef = BD.build({ els: TR.makeRig(sk).els });
+out.body = {
+  about: "One skin surface on the rig, blended from ellipsoids and round cones. A fixed shape is bound to one bone; a stretching shape (muscle) runs from a point on one bone (origin) to a point on another (insertion), and its cross-section scales by √(rest length / length), within 0.8–1.25, so its volume stays constant. Shapes blend into their own group's neighbours; an arm blends only into its shoulder, the shoulder into the trunk, a leg into the trunk, a digit into its hand or foot.",
+  build: BD.BODY, ansurFemaleMeansCm: BD.ANSUR_F, palette: BD.PALETTE, references: BD.REFS,
+  groups: BD.GROUPS.map((g) => ({ id: g.id, parent: g.parent >= 0 ? BD.GROUPS[g.parent].id : null, blendMm: g.k })),
+  parts: Object.keys(BD.PART_NAMES).map(Number).map((p) => ({ id: p, name: BD.PART_NAMES[p], region: BD.PART_REGION[p], crease: !!BD.LINE_PARTS[p] })),
+  shapes: bdef.prims.map((p) => ({ part: BD.PART_NAMES[p.pid], kind: p.t === "K" ? "round cone" : p.t === "L" ? "loft segment" : p.rigid ? "ellipsoid" : "muscle", group: BD.GROUPS[p.g].id,
+    bone: sk.els[p.iA].id, to: p.iB !== p.iA ? sk.els[p.iB].id : undefined, blendMm: p.k, carve: p.neg || undefined, restLengthMm: p.L0 ? r1(p.L0) : undefined })),
+};
 const f = process.argv[2] || "spine-rig.json"; fs.writeFileSync(f, JSON.stringify(out, null, 1)); console.log("wrote", f, elements.length, "spine elements,", segments.length, "segments,", out.thorax.elements.length, "thorax elements");

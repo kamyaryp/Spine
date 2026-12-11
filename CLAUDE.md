@@ -43,7 +43,8 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
   - Upper limbs (`src/arm-core.js`, 32 bones per side), the arm and hand rig and demos in `src/thorax-rig.js`, Arms / Hands controls in the lab, grip frames `HAND_L` / `HAND_R`, and the full-figure frame.
   - Lower limbs (`src/leg-core.js`, 32 bones per side: femur, patella, tibia, fibula, the 26 foot bones (7 tarsals, 5 metatarsals, 14 phalanges) and 2 hallux sesamoids), the leg and foot rig and demos in `src/thorax-rig.js`, Legs / Feet controls in the lab, sole frames `FOOT_L` / `FOOT_R`. Legs hang from the pelvis; feet are on the floor only at rest (floor contact is a later stage).
   - Skull (`src/head-core.js`): `CRANIUM` (21 fused bones as named regions, sutures drawn), `MANDIBLE`, `TEETH_UPPER` / `TEETH_LOWER` (32 teeth, FDI names); atlanto-occipital nod and tilt on C1, temporomandibular opening, protrusion and side shift with tooth guidance; Head and neck controls (the Neck region renamed), six head and jaw demos, a skull layer. The hyoid now moves halfway between C3 and the cranium.
-- **Not started:** floor contact, body surface, clothing.
+  - Body (`src/body-core.js`): one skin surface on the rig, 345 shapes on 134 bones (trunk loft of 11 sections, rigid ellipsoids, 97 stretching muscles with constant volume, round cones), 220 hover parts in 8 regions, blend groups trunk ← shoulders ← arms ← fingers and trunk ← legs ← toes, symmetric pair blending. Build 183 cm, 78 kg, ≈ 27 % fat: ANSUR II female girths scaled ×1.012, volume 75.6 L against 76.5 L (Siri). The outline was reshaped to the owner's reference renders (curvy, smooth): waist −1.3 SD, buttock +0.5, hip breadth +0.6. Body tab wired (skin palette, colour by part or region, Body technical details). Skin palette is a proposal.
+- **Not started:** floor contact, clothing.
 
 ### Open review points
 
@@ -60,6 +61,7 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 - Hip adduction of the straight leg is capped at 5° (`LEG.addCap`, the other leg); it crosses in front from ≈ 45° of flexion.
 - Arms follow the chest (approved), so a trunk side bend or twist swings the hanging arm into the thigh. Decided: in the demos Side bend left / right that arm moves out 20° and in Twist left / right 10° (`ARM_OUT` in `demoPoses`, `src/thorax-rig.js`); the spinal poses are unchanged. Leg to the side moves the left arm out 15°.
 - Knee is a fixed hinge (no screw-home or roll-back); patella turns ≈ 1 : 1 with the knee (in vivo ≈ 0.7); ankle and subtalar axes are fixed; the midfoot is rigid. Hip height is the approved 52 % of stature; the knee axis is at 27.9 %.
+- Body: blobs, not fibres; trunk muscles mostly under the loft; no skin sliding or compression (a raised thigh passes into the belly); shoulder-blade bumps on the upper back with the arms raised; neck girth +1.3 SD; no hair (head girth −1.5 SD); face is a neutral mannequin; a body frame costs ≈ 1.5–1.8 × a skeleton frame. Possible next step if wanted: a short hair cap like the reference (needs a hair palette).
 - Element count is 240 of the renderer's 254 (8-bit object index); further bones need wider buffers.
 - Head: vertex + 6 mm scalp is 1815 mm, 15 mm under the stature (approved atlas height + referenced cranium). Basion–dens interval 7.6 mm at rest but 4.9–12.5 mm through the nod (the nod axis is the approved atlas facets' curvature centre). Face slightly broad (bizygomatic 130, bigonial 102, ramus 61 mm; female means 124, 93, 55). No TMJ disc; straight 38° condylar path; one hinge axis. The cranium's bones are labelled regions, not separate shapes. The skull adds ≈ 20 % render time.
 
@@ -77,7 +79,9 @@ SDF bones, orthographic ray casting, light from the top left, hard tones, 1 px o
 | `node tools/validate.js out` | spine validation (34 checks); report goes to `out/validation.md` |
 | `node tools/rig-report.js out/rig --report` | spinal limits, demonstrations, neutral restoration |
 
-All eight checks must pass. Note: `validate.js` without a directory argument writes `validation.md` into the repo root; always pass `out`.
+| `node tools/body-check.js` | body: inventory, stretching shapes, symmetry, bones inside the skin at rest and in 37 demos, floor, ANSUR girths, volume, muscle bulge, reset, frame, render time (12 checks, ≈ 3 min) |
+
+All nine checks must pass. Note: `validate.js` without a directory argument writes `validation.md` into the repo root; always pass `out`.
 
 ## Code map
 
@@ -92,6 +96,7 @@ All eight checks must pass. Note: `validate.js` without a directory argument wri
 | `src/arm-core.js` | humerus, radius, ulna, carpals, metacarpals, phalanges, sesamoids; arm and hand kinematics |
 | `src/leg-core.js` | femur, patella, tibia, fibula, tarsals, metatarsals, toe phalanges, hallux sesamoids; leg and foot kinematics, clearance caps |
 | `src/head-core.js` | cranium (bone regions, sutures), mandible, 32 teeth; head and jaw kinematics, tooth guidance |
+| `src/body-core.js` | body: trunk loft, muscles, fat pads, face; binding to bones, blend groups, ANSUR and volume references |
 | `src/thorax-rig.js` | full skeleton rig: rib cage, shoulder girdle, pelvis root and joints, arms, legs, head and jaw, hyoid suspension, attachment frames, demos |
 | `src/spine-render.js` | ray caster and pixel-art pass |
 | `src/measure.js` | landmark measurements |

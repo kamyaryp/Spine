@@ -11,8 +11,8 @@ The lab has exactly three tabs:
 
 | Tab | Status | What it shows |
 |---|---|---|
-| **Skeleton** | spine, rig, rib cage, clavicles approved; scapulae, pelvis, hyoid, upper and lower limbs and skull awaiting review | the trunk skeleton (C1–C7, T1–T12, L1–L5, sacrum, coccyx, 23 discs, 12 rib pairs with their costal cartilages, sternum, both clavicles, both scapulae, both hip bones with the sacroiliac joints and pubic symphysis, the hyoid) both upper limbs (humerus, radius, ulna, carpus, metacarpals, phalanges, thumb sesamoids), both lower limbs (femur, patella, tibia, fibula, tarsus, metatarsals, phalanges, hallux sesamoids) and the skull (cranium, mandible, 32 teeth). Floor contact, body and clothing are not built yet |
-| **Body** | not started | muscle and soft tissue around the skeleton (weight is accounted for here) |
+| **Skeleton** | spine, rig, rib cage, clavicles approved; scapulae, pelvis, hyoid, upper and lower limbs and skull awaiting review | the trunk skeleton (C1–C7, T1–T12, L1–L5, sacrum, coccyx, 23 discs, 12 rib pairs with their costal cartilages, sternum, both clavicles, both scapulae, both hip bones with the sacroiliac joints and pubic symphysis, the hyoid) both upper limbs (humerus, radius, ulna, carpus, metacarpals, phalanges, thumb sesamoids), both lower limbs (femur, patella, tibia, fibula, tarsus, metatarsals, phalanges, hallux sesamoids) and the skull (cranium, mandible, 32 teeth). Floor contact and clothing are not built yet |
+| **Body** | delivered, awaiting review | one smooth skin surface on the rigged skeleton: a trunk loft with waist, hips and seat, major muscles that stretch, shorten and bulge with the joints, fat pads, a neutral face (closed eyes and mouth), no hair; 78 kg at ≈ 27 % fat (see *Body*) |
 | **Clothing** | not started | close-fitting garments following the body |
 
 The Skeleton tab is built around one workflow: view the character → choose an angle → pick or adjust a movement → play it → export.
@@ -194,6 +194,25 @@ Added on the approved atlas (C1) without changing the spine, rib cage, shoulder 
 |---|---|
 | `node tools/head-check.js [--json out.json]` | inventory and named parts, craniometrics, landmarks, head height, head position, atlanto-occipital joint space and basion–dens interval through nod and tilt, TMJ space, occlusion and rest gap, jaw ranges and tooth guidance, no intersections of skull, jaw and teeth with any bone in 54 poses (every demonstration, range ends, the neck at its limits with the head and jaw), symmetry, limits and envelopes, attachment, frame fit, exact reset (≈ 2 min) |
 
+## Body
+
+- **What it is:** `src/body-core.js`. One closed surface (a signed distance field) around the skeleton, rebuilt for every pose from the posed bones; nothing is stored per pose. It is drawn on the Body tab with the skin palette below; hover names the part under the cursor (220 parts, e.g. *Deltoid (left)*, *Breast (right)*) and its region (Head, Neck, Trunk, Shoulders, Arms, Hands, Legs, Feet). *Visibility* colours the skin by part or by region; the bone layers are hidden on this tab.
+- **Shapes** (345, each bound to one or two bones): the trunk is a **loft**, a chain of eleven rounded cross-sections (ellipse to squircle) on C7, T2, T5, T8, T11, T12, L3, L5 and the pelvis; between sections size and roundness follow a cubic curve, so the outline has no kinks, and each segment bends with its own vertebrae. Rigid **ellipsoids** (fat pads, bony landmarks, breasts, buttocks, face) move with one bone. **Muscles** (97 stretching shapes: deltoid, pectoralis, latissimus, biceps, triceps, forearm groups, gluteus maximus, quadriceps, hamstrings, adductors, calf, tibialis anterior, neck muscles …) run from origin to insertion; in a pose their ends move with their bones and the cross-section scales by √(rest length / length), within 0.8–1.25, so the volume stays constant: the biceps is 84 % long and 109 % thick in *Elbow curl*. **Round cones** form limbs, fingers and toes.
+- **Joining:** a polynomial smooth minimum, by group: trunk, neck and head ← shoulders ← arms and hands ← each finger; trunk ← legs and feet ← each toe. Each group blends only into its parent, so a hanging arm does not melt into the hip and fingers stay apart. The loft's segments join each other without blending (their outlines already match). Left and right shapes blend as pairs, so a symmetric pose gives an exactly symmetric skin. Eye sockets, ear bowls and the navel are carved out. The field is cached on a sparse 32 mm grid per pose (≈ 20 ms).
+- **Build:** 183 cm, 78 kg, ≈ 27 % body fat. Girths come from the ANSUR II female survey (Gordon et al. 2014; n = 1986) scaled by √((78 / 1830) / (67.76 / 1628.5)) = 1.012 for this stature and weight. The outline follows the owner's reference renders (a curvy, smooth female figure) as far as the survey allows (± 1.5 SD): waist at the navel 742 mm (−1.3 SD), buttock 1072 mm (+0.5), hip breadth 375 mm (+0.6), chest 1010 mm (+0.6), thigh 659 mm (+0.6), calf, ankle, arm and wrist within ± 0.9. Volume is checked against the weight with Siri's density at 27 % fat (1.0377 kg/L) plus 1.3 L of lung and gut gas (Wilmore 1969): 75.6 L against 76.5 L (−1.2 %). Facial soft tissue after De Greef et al. 2006; heel and forefoot pads as in the leg stage; origins and insertions after Gray's Anatomy (41st ed.) and Netter (7th ed.).
+- **Approximate, open for review:**
+  - The shapes are smooth blobs, not muscle fibres; fat is not mapped region by region. Trunk muscles mostly lie under the loft and show only where they reach its surface.
+  - The skin does not slide over bones and does not compress where body parts press together (a raised thigh passes into the belly).
+  - With the arms raised, the shoulder-blade muscles show as bumps on the upper back.
+  - The neck girth is +1.3 SD; the head girth is −1.5 SD with no hair; the top of the scalp is 15 mm under the stature (head stage).
+  - No hair; the face is a neutral mannequin (closed eyes and mouth); chest and groin are smooth.
+  - A body frame costs ≈ 1.5–1.8 × a skeleton frame in the lab (≈ 28 s against ≈ 15 s for a new pose at 1 mm/px).
+- **Renderer:** `src/spine-render.js` gained a skin palette, outlines and creases for the body (code only; skeleton renders are unchanged).
+
+| Command | Checks |
+|---|---|
+| `node tools/body-check.js [--json out.json]` | inventory and part names, stretching shapes, symmetry, every bone inside the skin at rest and in all 37 demonstrations, floor and scalp, girths and breadths against ANSUR II, volume against the weight, elbow-curl bulge, exact reset, frame fit, render time (12 checks, ≈ 3 min) |
+
 ## Pixel style
 
 One model, every view: each bone is a signed distance field in millimetres, projected orthographically. Light is fixed to the
@@ -206,6 +225,7 @@ line separates them. Sutures, tooth contacts, the orbits and the nasal cavity us
 |---|---|---|---|---|---|---|
 | Bone | `#2b211b` | `#5c4a3b` | `#8e7860` | `#bca98a` | `#e0d4b8` | `#faf4e3` |
 | Disc, costal and joint cartilage | (bone) | `#4b5157` | `#7b878a` | `#a7b2b0` | `#cdd6d1` | `#eef3ee` |
+| Skin (proposed with the body stage) | `#3b2219` | `#6d3f2e` | `#a5684f` | `#c98d6f` | `#e2b294` | `#f4d3bb` |
 
 ## Code
 
@@ -220,6 +240,7 @@ line separates them. Sutures, tooth contacts, the orbits and the nasal cavity us
 | `src/arm-core.js` | both upper limbs: reference data, bone shapes and joint surfaces, ranges of motion, hand shapes, forward kinematics, scapulohumeral rhythm |
 | `src/leg-core.js` | both lower limbs: reference data, bone shapes and joint surfaces, ranges of motion and clearance caps, toe shapes, forward kinematics, patellar tracking |
 | `src/head-core.js` | the skull: cranium (bone regions, sutures), mandible and 32 teeth; reference data, landmarks, atlanto-occipital and temporomandibular kinematics, tooth guidance |
+| `src/body-core.js` | the body: skin shapes (trunk loft, muscles, fat pads, face), their binding to the bones, blending groups, ANSUR II and volume references, the skin's distance field |
 | `src/thorax-rig.js` | the full skeleton rig: rib-cage response to spinal poses, shoulder girdle solver, pelvis root and pelvic joints, arms, legs, head and jaw, hyoid suspension, attachment frames, demonstrations |
 | `src/spine-render.js` | ray caster and the pixel-art pass |
 | `src/measure.js` | landmark measurements from the model |
@@ -231,7 +252,7 @@ line separates them. Sutures, tooth contacts, the orbits and the nasal cavity us
 | `node tools/build.js` | rebuilds `index.html` |
 | `node tools/render-views.js out 4` | the eight spine views as transparent PNGs in `out/` |
 | `node tools/validate.js out` | validation report: counts, curves, balance, lengths, contacts, view consistency |
-| `node tools/export-rig.js out/spine-rig.json` | element frames, motion segments, pivots, limits, coupling, demo poses, the thorax, shoulder girdle, pelvis, arms and legs (frames, joints, attachments, limits, hand and toe shapes, attachment frames for the hands and feet) and the head (frames, joints, landmarks, teeth, limits) |
+| `node tools/export-rig.js out/spine-rig.json` | element frames, motion segments, pivots, limits, coupling, demo poses, the thorax, shoulder girdle, pelvis, arms and legs (frames, joints, attachments, limits, hand and toe shapes, attachment frames for the hands and feet), the head (frames, joints, landmarks, teeth, limits) and the body (build, ANSUR targets, palette, parts and regions, every shape with its kind, bones and blend group) |
 
 ## Credits
 
