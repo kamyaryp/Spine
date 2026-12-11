@@ -308,24 +308,24 @@ function table() {
   M("Soleus", "TIBIA_L", [96, 420, -40], "CALCANEUS_L", [84, 40, -56], [28, 36], { u: [0, 0, 1], at: 0.38, hw: 0.27, k: 26, g: "leg" });
   M("Tibialis anterior", "TIBIA_L", [106, 458, 12], "CUN1_L", [82, 118, 28], [12, 14], { at: 0.4, hw: 0.32, k: 22, g: "leg" });
   M("Fibularis longus", "FIBULA_L", [126, 470, -10], "FIBULA_L", [120, 92, -26], [10, 12], { at: 0.42, hw: 0.3, k: 20, g: "leg" });
-  K("Achilles tendon", "TIBIA_L", [86.1, 198.6, -48.1], "CALCANEUS_L", [87.8, 26.4, -58], 8.5, 2.2, { k: 14, g: "leg" });
-  K("Ankle", "TIBIA_L", [87.4, 120.3, 2], "CALCANEUS_L", [95.3, 44.5, 3.7], 27.6, 36.4, { ...BASE, g: "leg" });
-  E("Ankle", "TALUS_L", [91.7, 78, 18.6], [25.7, 15.2, 32.7], { k: 25.2, g: "leg" });
-  E("Ankle (medial malleolus)", "TIBIA_L", [57.2, 80.5, -17.1], [2, 21.7, 8.4], { k: 10.1, g: "leg" });
-  E("Ankle (lateral malleolus)", "FIBULA_L", [120.9, 74.7, -14.5], [4.1, 24.6, 18.3], { k: 9.6, g: "leg" });
-  E("Ankle (lateral malleolus)", "FIBULA_L", [108.7, 119.7, -12], [8.6, 35.3, 18.8], { k: 14.5, g: "leg" });
+  K("Achilles tendon", "TIBIA_L", [86.1, 199, -47.3], "CALCANEUS_L", [87.8, 27.3, -56.7], 8.5, 6, { k: 14, g: "leg" });
+  K("Ankle", "TIBIA_L", [89.9, 120.2, 2], "CALCANEUS_L", [95.8, 45, 2.4], 27.1, 35.2, { ...BASE, g: "leg" });
+  E("Ankle", "TALUS_L", [88.7, 77.9, 24.3], [23.6, 13.7, 36.4], { k: 24.1, g: "leg" });
+  E("Ankle (medial malleolus)", "TIBIA_L", [59.7, 84, -9], [8, 26.7, 15], { k: 12.8, g: "leg" });
+  E("Ankle (lateral malleolus)", "FIBULA_L", [118.8, 77.6, -17.5], [6.4, 26.6, 15.9], { k: 10.3, g: "leg" });
+  E("Ankle (lateral malleolus)", "FIBULA_L", [108.3, 117.2, -13.3], [7.4, 35.8, 19.3], { k: 14.5, g: "leg" });
   // Kager's fat pad fills the space between the Achilles tendon and the deep flexors
-  K("Ankle", "TIBIA_L", [82.1, 159.1, -29], "CALCANEUS_L", [91.4, 50, -36.7], 6.5, 29.1, { k: 18.6, g: "leg" });
+  K("Ankle", "TIBIA_L", [79.4, 157, -27], "CALCANEUS_L", [91.4, 50, -35.3], 6, 30.6, { k: 17.1, g: "leg" });
   // foot (tarsus and metatarsus move as one; heel pad ≈ 11–17 mm, forefoot pad ≈ 10 mm thick under the bones)
-  E("Heel", "CALCANEUS_L", [89.4, 28.2, -28.9], [34.5, 26.7, 38.7], { k: 15.3, g: "leg" });
-  E("Instep", "MT1_L", [78, 37, 62.1], [26, 32, 62.2], { ...BASE, k: 11.1, g: "leg" });
-  E("Dorsum of the foot", "MT2_L", [99.1, 38, 63.9], [43.1, 20, 40.4], { k: 8.6, g: "leg" });
-  E("Outer edge of the foot", "MT5_L", [120.7, 22.5, 63.7], [22.1, 15.2, 66.1], { k: 18.9, g: "leg" });
-  E("Dorsum of the foot", "MT2_L", [106, 20.4, 109], [56, 17.7, 43.3], { k: 16.6, g: "leg" });
-  E("Ball of the foot", "MT2_L", [98.3, 14.9, 131.4], [39, 13.3, 21.7], { k: 7.9, g: "leg" });
-  E("Sole", "CALCANEUS_L", [117.8, 20.2, 70.5], [2, 10.8, 67.3], { k: 8, g: "leg" });
-  M("Abductor hallucis", "CALCANEUS_L", [72.8, 23.9, -11.4], "MT1_L", [62.2, 28.4, 116.9], [11.1, 11.8], { k: 5.8, g: "leg" });
-  E("Extensor digitorum brevis", "MT2_L", [106, 51.5, 40.7], [31, 21.6, 28.9], { k: 21.5, g: "leg" });
+  E("Heel", "CALCANEUS_L", [89.8, 27.4, -27.9], [35.2, 26.7, 38.5], { k: 15.5, g: "leg" });
+  E("Instep", "MT1_L", [79.3, 41.7, 62.8], [23.5, 26.7, 61.3], { ...BASE, k: 8.9, g: "leg" });
+  E("Dorsum of the foot", "MT2_L", [101.5, 37, 64.4], [44.4, 18.8, 38.6], { k: 9.1, g: "leg" });
+  E("Outer edge of the foot", "MT5_L", [117.7, 21.4, 62.9], [24.3, 14.1, 61.9], { k: 19.3, g: "leg" });
+  E("Dorsum of the foot", "MT2_L", [107.5, 19.2, 108.7], [54.6, 18.5, 44], { k: 16, g: "leg" });
+  E("Ball of the foot", "MT2_L", [96.1, 15.3, 131.6], [36.7, 14.5, 22.5], { k: 5.2, g: "leg" });
+  E("Sole", "CALCANEUS_L", [120.8, 20.9, 69.7], [6, 9.5, 73.8], { k: 7.3, g: "leg" });
+  M("Abductor hallucis", "CALCANEUS_L", [79.5, 28.2, -10.6], "MT1_L", [62.8, 23.5, 117.3], [6.7, 10], { k: 3.6, g: "leg" });
+  E("Extensor digitorum brevis", "MT2_L", [104.5, 54.1, 38.3], [32.2, 15.4, 31.2], { k: 24.8, g: "leg" });
 
   // ===== fingers (one group each; thumb = 1): capsules joint to joint, the last one ending 1 mm short of the bone tip =====
   const fin = (i, pts, rs) => { for (let j = 0; j < pts.length - 1; j++) K(["Thumb", "Index finger", "Middle finger", "Ring finger", "Little finger"][i - 1],
@@ -338,11 +338,11 @@ function table() {
   // ===== toes =====
   const toe = (i, pts, rs) => { for (let j = 0; j < pts.length - 1; j++) K(["Big toe", "Second toe", "Third toe", "Fourth toe", "Little toe"][i - 1],
     pts[j][0], pts[j][1], pts[j][0], pts[j + 1][1], rs[j], rs[j + 1], { k: 2, g: `t${i}` }); };
-  toe(1, [["PPT1_L", [71.9, 24, 133.8]], ["DPT1_L", [79.6, 18, 171.6]], ["DPT1_L", [85.6, 10.1, 198.1]]], [18.9, 12.6, 11.8]);
-  toe(2, [["PPT2_L", [95.7, 19.5, 143.9]], ["MPT2_L", [97.6, 17.6, 174.1]], ["DPT2_L", [98.2, 11.3, 191.8]], ["DPT2_L", [102.5, 10.1, 198.5]]], [9.5, 6.9, 7.2, 7.1]);
-  toe(3, [["PPT3_L", [107.5, 21.8, 142.1]], ["MPT3_L", [112.9, 17, 172.8]], ["DPT3_L", [117.1, 13.4, 180.3]], ["DPT3_L", [119.4, 10.6, 187.4]]], [9.1, 8.5, 7, 8.2]);
-  toe(4, [["PPT4_L", [118, 20.9, 134.2]], ["MPT4_L", [127.3, 15.9, 156.6]], ["DPT4_L", [131.8, 11.2, 162.4]], ["DPT4_L", [131.7, 8.2, 176.1]]], [3.8, 7.8, 6.9, 7.4]);
-  toe(5, [["PPT5_L", [128.6, 21.5, 126.3]], ["MPT5_L", [146.1, 14.9, 138.1]], ["DPT5_L", [146, 8.9, 144.8]], ["DPT5_L", [144.5, 8.6, 157.4]]], [7.3, 6.5, 8.6, 8.8]);
+  toe(1, [["PPT1_L", [70.7, 24.7, 133.2]], ["DPT1_L", [79.8, 16.1, 172]], ["DPT1_L", [85.9, 11.6, 196.6]]], [19.3, 13.1, 12.6]);
+  toe(2, [["PPT2_L", [96.1, 21.6, 143.9]], ["MPT2_L", [97.6, 17.6, 175.2]], ["DPT2_L", [99.1, 11.3, 192.3]], ["DPT2_L", [102.5, 10, 198.5]]], [9.6, 7.2, 6.9, 6.9]);
+  toe(3, [["PPT3_L", [107.2, 20.1, 143.2]], ["MPT3_L", [112.9, 17.7, 171.6]], ["DPT3_L", [114.3, 9.1, 181.5]], ["DPT3_L", [121.1, 10, 186.1]]], [9.5, 9.5, 7.8, 7]);
+  toe(4, [["PPT4_L", [120.4, 21, 134]], ["MPT4_L", [129.4, 15.9, 159]], ["DPT4_L", [132.4, 13.6, 163.5]], ["DPT4_L", [133.3, 9.5, 173.6]]], [8.1, 5.9, 5.9, 5.9]);
+  toe(5, [["PPT5_L", [128.6, 21.6, 131.5]], ["MPT5_L", [146.1, 13.2, 139.7]], ["DPT5_L", [146.3, 12.5, 142]], ["DPT5_L", [146.8, 11, 155.6]]], [7.3, 6.6, 6, 5.8]);
   return SPECS.slice();
 }
 
